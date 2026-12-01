@@ -8,6 +8,7 @@
 | 路径 | 归属 | 说明 |
 | --- | --- | --- |
 | 根目录 | 本仓库 | README、文档、工作区级配置、脚本 |
+| `deploy/` | 本仓库 | 部署层：systemd 单元、运行包装脚本、装机文档 |
 | `nav-ws/` | 独立仓库 `A2W-ws` | ROS 2 在线导航内核，规约见 `nav-ws/docs/git-conventions.md` |
 | `web/` | 独立仓库 `web-console` | Web 控制台，规约见 `web/` 内的 commitlint/husky 配置 |
 
@@ -60,7 +61,7 @@ chmod +x .githooks/*
 ```
 
 - `type`：`feat` `fix` `perf` `docs` `style` `refactor` `test` `build` `ci` `chore` `revert` `merge`
-- `scope`：主仓库固定白名单 `repo` `docs` `hooks` `ci` `deps` `workspace` `nav-ws` `web`，可省略
+- `scope`：主仓库固定白名单 `repo` `docs` `hooks` `ci` `deps` `workspace` `nav-ws` `web` `deploy`，可省略
 - `subject`：中文简述，不加句号，显示宽度 ≤ 72（中文按 2 列计）
 - 标题与正文之间必须空一行；正文单行显示宽度 ≤ 100
 - 一个提交包含多类改动时，用 `; ` 连接多段，每段都必须合规：

@@ -1,0 +1,148 @@
+# ORION 部署任务入口：just --justfile deploy/justfile <recipe>
+# 本文件独立运行，路径均相对 deploy/ 解析；不依赖调用时的当前目录。
+set shell := ["bash", "-cu"]
+
+deploy_dir := justfile_directory()
+orion_root := deploy_dir + "/.."
+ws := orion_root + "/nav-ws"
+
+default:
+    @just --justfile {{deploy_dir}}/justfile --list
+
+# 检查系统依赖，缺失必需项时报错
+deps-check:
+    {{deploy_dir}}/install-deps.sh --check
+
+# 安装缺失的系统依赖（会调用 sudo）
+deps *args:
+    {{deploy_dir}}/install-deps.sh {{args}}
+
+# 安装 D435i udev 规则
+deps-udev:
+    {{deploy_dir}}/install-deps.sh --with-udev
+
+# 部署自检：不写系统、不启动服务
+check:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    deploy_dir="{{deploy_dir}}"
+    ws="{{ws}}"
+    fail=0
+    warn=0
+
+    ok() { printf '  [ok]   %s\n' "$*"; }
+    bad() { printf '  [FAIL] %s\n' "$*"; fail=$((fail + 1)); }
+    note() { printf '  [warn] %s\n' "$*"; warn=$((warn + 1)); }
+
+    echo "== deploy 文件完整性 =="
+    for f in install-deps.sh install-systemd.sh justfile README.md \
+      scripts/run_nav_web.sh scripts/run_prior_map.sh \
+      systemd/nav-web@.service systemd/nav-prior-map@.service \
+      systemd/nav-ws.env.example; do
+      if [ -f "$deploy_dir/$f" ]; then
+        ok "$f"
+      else
+        bad "缺少 $f"
+      fi
+    done
+
+    for f in install-deps.sh install-systemd.sh scripts/run_nav_web.sh scripts/run_prior_map.sh; do
+      [ -f "$deploy_dir/$f" ] || continue
+      if [ -x "$deploy_dir/$f" ]; then
+        ok "$f 可执行"
+      else
+        bad "$f 缺少可执行权限（chmod +x）"
+      fi
+    done
+
+    echo "== Shell 语法 =="
+    for f in "$deploy_dir"/*.sh "$deploy_dir"/scripts/*.sh; do
+      [ -f "$f" ] || continue
+      if bash -n "$f" 2>/dev/null; then
+        ok "bash -n $(basename "$f")"
+      else
+        bad "bash -n 失败：$f"
+        bash -n "$f" || true
+      fi
+    done
+
+    echo "== systemd 单元 =="
+    if render_out="$("$deploy_dir/install-systemd.sh" --dry-run 2>&1)"; then
+      printf '%s\n' "$render_out" | sed 's/^/  /'
+      ok "单元渲染（未安装）"
+    else
+      bad "单元渲染失败"
+      printf '%s\n' "$render_out" | sed 's/^/  /'
+    fi
+
+    echo "== nav-ws 前置条件 =="
+    if [ -f "$ws/install/setup.bash" ]; then
+      ok "$ws/install/setup.bash"
+    else
+      note "未构建 nav-ws（缺 install/setup.bash）：先运行 just build"
+    fi
+
+    python_bin="${NAV_WEB_PYTHON:-$ws/.venv-nav-web/bin/python}"
+    [ -x "$python_bin" ] || python_bin="$(command -v python3 || true)"
+    if [ -n "$python_bin" ] && "$python_bin" -c 'import fastapi, uvicorn, websockets' >/dev/null 2>&1; then
+      ok "Python 依赖（$python_bin）"
+    else
+      note "Python 依赖缺失：运行 just venv 安装 requirements.txt"
+    fi
+
+    echo "== 系统依赖 =="
+    if "$deploy_dir/install-deps.sh" --check; then
+      ok "install-deps --check"
+    else
+      bad "install-deps --check 报告缺失（可先看上方明细）"
+    fi
+
+    echo
+    echo "== 结果：$fail 项失败，$warn 项警告 =="
+    if [ "$fail" -gt 0 ]; then
+      exit 1
+    fi
+
+# 创建 nav_web 虚拟环境并安装 Python 依赖
+venv:
+    python3 -m venv --system-site-packages {{ws}}/.venv-nav-web
+    {{ws}}/.venv-nav-web/bin/pip install -r {{ws}}/src/nav_web/requirements.txt
+
+# 构建 ROS 工作区（参数透传给 nav-ws justfile 的 build）
+build *args:
+    just --justfile {{ws}}/justfile --working-directory {{ws}} build {{args}}
+
+# 构建 Vue 前端（需 Node ≥ 20.19）
+web-build:
+    just --justfile {{ws}}/justfile --working-directory {{ws}} web-build
+
+# 安装 systemd 单元（参数为运行用户，默认当前用户）
+install-systemd user=env_var("USER"):
+    sudo {{deploy_dir}}/install-systemd.sh {{user}}
+
+# 只渲染并校验单元，不写 /etc
+install-systemd-check:
+    {{deploy_dir}}/install-systemd.sh --dry-run
+
+# 服务控制（systemd 模板实例为运行用户）
+start user=env_var("USER"):
+    sudo systemctl start nav-web@{{user}}
+
+stop user=env_var("USER"):
+    sudo systemctl stop nav-web@{{user}}
+
+restart user=env_var("USER"):
+    sudo systemctl restart nav-web@{{user}}
+
+status user=env_var("USER"):
+    systemctl status nav-web@{{user}} --no-pager
+
+logs user=env_var("USER"):
+    journalctl -u nav-web@{{user}} -f
+
+# 先验地图定位（按需启动）
+prior-map-start user=env_var("USER"):
+    sudo systemctl start nav-prior-map@{{user}}
+
+prior-map-stop user=env_var("USER"):
+    sudo systemctl stop nav-prior-map@{{user}}

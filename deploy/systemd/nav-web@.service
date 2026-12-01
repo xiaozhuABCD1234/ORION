@@ -1,0 +1,21 @@
+[Unit]
+Description=ORION nav-ws 浏览器导航控制台 (nav_web, %i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=@NAV_WS_DIR@
+Environment=NAV_WEB_PORT=18090
+Environment=NAV_WEB_BASE_FRAME=base_footprint
+# 可选覆盖：sudo mkdir -p /etc/orion && 写入 NAV_* 变量
+EnvironmentFile=-/etc/orion/nav-ws.env
+ExecStart=@ORION_ROOT@/deploy/scripts/run_nav_web.sh
+Restart=on-failure
+RestartSec=2
+KillMode=control-group
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
