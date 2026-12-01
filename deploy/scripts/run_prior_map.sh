@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 用已保存的先验地图启动定位（Point-LIO 重力对齐 + 重定位）。
-# 归属：ORION/deploy，机器路径由脚本位置推导，可用环境变量覆盖。
+# 先验地图定位：只传与 launch 默认不同的参数，
+# map_dir/map_yaml 默认已由 prior_map.launch.py 按工作区 PCD/ 解析。
 set -eo pipefail
 
 deploy_dir="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,7 +17,9 @@ source "/opt/ros/$ros_distro/setup.bash"
 source "$ws/install/setup.bash"
 cd "$ws"
 
+args=()
+[ -n "${NAV_PRIOR_MAP_DIR:-}" ] && args+=("map_dir:=$NAV_PRIOR_MAP_DIR")
+[ -n "${NAV_PRIOR_MAP_YAML:-}" ] && args+=("map_yaml:=$NAV_PRIOR_MAP_YAML")
+
 exec ros2 launch bringup prior_map.launch.py \
-  "map_dir:=${NAV_PRIOR_MAP_DIR:-$ws/PCD}" \
-  "map_yaml:=${NAV_PRIOR_MAP_YAML:-map_loops_cropped_1.yaml}" \
-  console:=false rosbridge:=true "$@"
+  "${args[@]+"${args[@]}"}" console:=false rosbridge:=true "$@"

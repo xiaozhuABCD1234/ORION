@@ -5,21 +5,14 @@ set shell := ["bash", "-cu"]
 deploy_dir := justfile_directory()
 orion_root := deploy_dir + "/.."
 ws := orion_root + "/nav-ws"
+web := orion_root + "/web"
 
 default:
     @just --justfile {{deploy_dir}}/justfile --list
 
-# 检查系统依赖，缺失必需项时报错
-deps-check:
-    {{deploy_dir}}/install-deps.sh --check
-
 # 安装缺失的系统依赖（会调用 sudo）
 deps *args:
     {{deploy_dir}}/install-deps.sh {{args}}
-
-# 安装 D435i udev 规则
-deps-udev:
-    {{deploy_dir}}/install-deps.sh --with-udev
 
 # 部署自检：不写系统、不启动服务
 check:
@@ -27,6 +20,7 @@ check:
     set -uo pipefail
     deploy_dir="{{deploy_dir}}"
     ws="{{ws}}"
+    web="{{web}}"
     fail=0
     warn=0
 
@@ -37,8 +31,7 @@ check:
     echo "== deploy 文件完整性 =="
     for f in install-deps.sh install-systemd.sh justfile README.md \
       scripts/run_nav_web.sh scripts/run_prior_map.sh \
-      systemd/nav-web@.service systemd/nav-prior-map@.service \
-      systemd/nav-ws.env.example; do
+      systemd/nav-web@.service systemd/nav-prior-map@.service; do
       if [ -f "$deploy_dir/$f" ]; then
         ok "$f"
       else
@@ -75,6 +68,20 @@ check:
       printf '%s\n' "$render_out" | sed 's/^/  /'
     fi
 
+    echo "== web 前端产物 =="
+    if [ -d "$web" ]; then
+      ok "web/ 已检出"
+      for f in nav-console/.output/public/index.html web-console-demo/.output/server/index.mjs; do
+        if [ -f "$web/$f" ]; then
+          ok "$f"
+        else
+          note "缺少 web/$f：运行 just web-build"
+        fi
+      done
+    else
+      note "未找到 $web：导航页面与相机控制台需要 ORION/web 与 nav-ws 并列检出"
+    fi
+
     echo "== nav-ws 前置条件 =="
     if [ -f "$ws/install/setup.bash" ]; then
       ok "$ws/install/setup.bash"
@@ -82,12 +89,11 @@ check:
       note "未构建 nav-ws（缺 install/setup.bash）：先运行 just build"
     fi
 
-    python_bin="${NAV_WEB_PYTHON:-$ws/.venv-nav-web/bin/python}"
-    [ -x "$python_bin" ] || python_bin="$(command -v python3 || true)"
-    if [ -n "$python_bin" ] && "$python_bin" -c 'import fastapi, uvicorn, websockets' >/dev/null 2>&1; then
-      ok "Python 依赖（$python_bin）"
+    nav_web_bin="$ws/install/nav_web/lib/nav_web/nav_web"
+    if [ -x "$nav_web_bin" ]; then
+      ok "C++ 后端 $nav_web_bin"
     else
-      note "Python 依赖缺失：运行 just venv 安装 requirements.txt"
+      note "未构建 C++ 后端（缺 $nav_web_bin）：先运行 just build"
     fi
 
     echo "== 系统依赖 =="
@@ -103,18 +109,15 @@ check:
       exit 1
     fi
 
-# 创建 nav_web 虚拟环境并安装 Python 依赖
-venv:
-    python3 -m venv --system-site-packages {{ws}}/.venv-nav-web
-    {{ws}}/.venv-nav-web/bin/pip install -r {{ws}}/src/nav_web/requirements.txt
-
 # 构建 ROS 工作区（参数透传给 nav-ws justfile 的 build）
 build *args:
     just --justfile {{ws}}/justfile --working-directory {{ws}} build {{args}}
 
-# 构建 Vue 前端（需 Node ≥ 20.19）
+# 构建 ORION/web 前端产物：导航页面 + 相机/云台控制台（需 Node ≥ 20.19）
 web-build:
-    just --justfile {{ws}}/justfile --working-directory {{ws}} web-build
+    cd {{web}} && npm ci
+    cd {{web}} && npm run build:nav
+    cd {{web}} && npm run build:demo
 
 # 安装 systemd 单元（参数为运行用户，默认当前用户）
 install-systemd user=env_var("USER"):

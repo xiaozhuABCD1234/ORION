@@ -14,7 +14,7 @@ ORION 是“主仓库 + 两个独立子仓库”的结构，**业务代码不在
 | 根目录 | 本仓库 | `README.md`、`CONTRIBUTING.md`、`docs/`、`.githooks/`、工作区级配置 |
 | `deploy/` | 本仓库 | systemd 单元、启动包装脚本、装机文档 |
 | `nav-ws/` | 独立仓库 `A2W-ws` | ROS 2 导航内核：包、launch、测试、`just` 配方 |
-| `web/` | 独立仓库 `web-console` | Web 控制台 monorepo（SDK + demo） |
+| `web/` | 独立仓库 `web-console` | Web 前端：导航上位机 `nav-console`、相机/云台控制台 `web-console-demo` 与 SDK |
 
 - `.gitignore` 默认忽略 `/nav-ws/` 与 `/web/`，避免把嵌套仓库误加为无 `.gitmodules` 的 gitlink；
   `pre-commit` 会拦截这类引用。
@@ -31,7 +31,7 @@ ORION 是“主仓库 + 两个独立子仓库”的结构，**业务代码不在
 依赖安装统一走部署层，不在子仓库重复维护 apt 命令：
 
 ```bash
-just --justfile deploy/justfile deps-check   # 只检查
+just --justfile deploy/justfile deps --check # 只检查
 just --justfile deploy/justfile deps         # 安装缺失依赖（内部 sudo）
 ```
 
@@ -50,49 +50,46 @@ just sim        # Gazebo 仿真全栈
 just run        # 真机 SLAM 全栈
 ```
 
-### 2.2 web（Node.js + npm workspaces）
+### 2.2 web（导航页面 + 相机控制台，Node.js ≥ 20.19）
+
+导航页面 `nav-console` 与相机控制台 `web-console-demo` 统一使用 **Nuxt 4 + Pinia +
+Tailwind CSS v4 + TypeScript**（纯 SPA），由根 `npm` workspaces 统一管理依赖，
+产物由部署层 `djust web-build` 统一生成：
 
 ```bash
-cd web
-npm ci                  # 安装 SDK 与 demo 的依赖
-npm run dev:demo        # 开发
-npm run test:demo       # vitest
-npm run typecheck:demo  # nuxt typecheck
+cd web && npm ci
+npm run build:nav && npm run build:demo   # 或 djust web-build
+npm run test:nav && npm run typecheck:nav # 导航页面单测与类型检查
+npm run test:demo && npm run typecheck:demo
 ```
 
-`hik-ptu-web-sdk` 是 `web-console-demo` 的本地依赖，demo 的 `predev` / `prebuild` / `pretest`
-会先构建 SDK；单独改 SDK 时请在其目录执行 `npm run check`（type-check + oxlint + node test）。
+本地联调：导航页面 `npm run dev:nav`（5173，`/api`、`/ws` 代理到 18090），
+相机控制台 `npm run dev:demo`。`hik-ptu-web-sdk` 是 `web-console-demo` 的本地依赖，demo 的
+`predev` / `prebuild` / `pretest` 会先构建 SDK；单独改 SDK 时请在其目录执行
+`npm run check`（type-check + oxlint + node test）。
 
 ### 2.3 部署层
 
-部署层自带入口，依赖已构建的 `nav-ws` 和装好依赖的 `.venv-nav-web`：
-
-```bash
-just --justfile deploy/justfile deps-check   # 系统依赖
-just --justfile deploy/justfile venv         # .venv-nav-web
-just --justfile deploy/justfile build        # 透传 nav-ws 的 build
-just --justfile deploy/justfile check        # 部署自检（不写系统）
-sudo just --justfile deploy/justfile install-systemd "$USER"
-```
-
-没有目标机时用 `check`、`install-systemd-check`、`deps --dry-run` 验证；安装、启停与
-环境变量说明见 [deploy/README.md](deploy/README.md)。
+部署层自带入口 `just --justfile deploy/justfile`，前置条件是已构建的 `nav-ws`
+（C++ 后端随 colcon 构建安装）与已构建的 `ORION/web` 前端产物。命令、无目标机验证方式与
+变量说明统一见 [deploy/README.md](deploy/README.md)，不在此重复。
 
 ---
 
 ## 3. 目录组织与脚本边界
 
-- **`deploy/scripts/` 只放启动包装**：职责是加载 ROS 环境、选择 Python、转交参数，不得复制
+- **`deploy/scripts/` 只放启动包装**：职责是加载 ROS 环境、定位后端可执行文件、转交参数，不得复制
   `nav-ws` 内的业务逻辑。业务逻辑改动应回到 `nav-ws/`。
-- **不新增一次性脚本**：诊断、验证、契约检查写成 `nav-ws/` 的 `pytest` 用例或 `just` 配方，
+- **不新增一次性脚本**：诊断、验证、契约检查写成 `nav-ws/` 的 `gtest`/`colcon test` 用例或 `just` 配方，
   不提交 `check_*.py`、`diagnose_*.sh` 之类的散落文件。`deploy/` 的脚本固定白名单：
   `install-deps.sh`、`install-systemd.sh`、`scripts/run_*.sh`；自检逻辑写在
   `deploy/justfile` 的 `check` 配方里，新增或改名必须同步 `deploy/justfile` 与 `deploy/README.md`。
 - **安装入口唯一**：系统依赖只由 `deploy/install-deps.sh` 安装，systemd 单元只由
-  `deploy/install-systemd.sh` 安装；新增单元时同步更新该脚本、`deploy/README.md`
-  与 `deploy/systemd/nav-ws.env.example`。
-- 前端页面与组件放在 `web/web-console-demo/app/`，可复用能力放 `web/hik-ptu-web-sdk/src/`；
-  不要在 demo 里复制 SDK 逻辑。
+  `deploy/install-systemd.sh` 安装；新增单元时同步更新该脚本与 `deploy/README.md`。
+- 导航页面放在 `web/nav-console/app/`；相机/云台页面与组件放在 `web/web-console-demo/app/`，
+  可复用能力放 `web/hik-ptu-web-sdk/src/`；不要在 demo 里复制 SDK 逻辑。
+- `nav-ws/src/nav_web` 只留 C++（rclcpp/Beast）后端与 ROS 适配，不得再放前端源码或
+  构建产物；后端通过 `web_assets` 定位 `web/` 下的产物。
 
 ---
 
@@ -101,7 +98,7 @@ sudo just --justfile deploy/justfile install-systemd "$USER"
 - **路径一律由安装脚本渲染**：单元中的 `@ORION_ROOT@`、`@NAV_WS_DIR@` 在
   `install-systemd.sh` 执行时替换为仓库实际位置，禁止在单元或脚本里写死 `/home/<user>/...`。
 - **运行参数走环境变量**：systemd 通过 `EnvironmentFile=-/etc/orion/nav-ws.env` 读取，
-  模板见 `deploy/systemd/nav-ws.env.example`；新增变量必须同时写默认值、模板与 README 表格。
+  变量表见 `deploy/README.md`；新增变量必须同时写默认值与 README 表格。
 - **端口不重复占用**：上位机默认 `18090`，相机控制台默认 `18091`；改端口时同步 systemd、
   文档与前端配置。
 - **单元依赖关系**：`nav-prior-map@` 依赖同名用户的 `nav-web@`，保持 `%i` 实例占位，
@@ -164,9 +161,9 @@ chmod +x .githooks/*
 | 改动 | 必跑 |
 | --- | --- |
 | `deploy/`、`.githooks/`、`docs/` | `just --justfile deploy/justfile check`（含 `bash -n`、单元渲染、`systemd-analyze verify`）；安装后再对 `/etc/systemd/system/nav-*.service` 跑一次 `systemd-analyze verify` |
-| `nav-ws/` C++ / Python | `just build`；`just test`；涉及风格时 `just test-lint` |
-| `nav-ws/` 前端与上位机 | `just web-build`；`just web-sim` 冒烟 |
-| `web/` | `npm run test:demo`；`npm run typecheck:demo`；SDK 改动加 `npm run check --workspace hik-ptu-web-sdk` |
+| `nav-ws/` C++ | `just build`；`just test`；涉及风格时 `just test-lint` |
+| `nav-ws/` 上位机后端（`src/nav_web`） | `just build --packages-select nav_web`；`colcon test --packages-select nav_web`；`just web` 冒烟 |
+| `web/` 前端 | `djust web-build`；`npm run test:nav`、`npm run typecheck:nav`；`npm run test:demo`、`npm run typecheck:demo`；SDK 改动加 `npm run check --workspace hik-ptu-web-sdk` |
 
 补充要求：
 

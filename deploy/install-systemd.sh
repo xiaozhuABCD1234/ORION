@@ -78,6 +78,6 @@ cat <<EOF
   journalctl -u nav-web@$unit_user -f
   sudo systemctl start  nav-prior-map@$unit_user   # 需要先验地图时手动启动
 
-环境变量覆盖：参考 deploy/systemd/nav-ws.env.example，
-写入 /etc/orion/nav-ws.env 后 systemctl restart 生效。
+环境变量覆盖：在 /etc/orion/nav-ws.env 写 KEY=VALUE（变量见 deploy/README.md），
+systemctl restart 后生效。
 EOF

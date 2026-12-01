@@ -52,7 +52,12 @@ apt_pkgs=(
   "ros-${ros_distro}-nav2-map-server"
   "ros-${ros_distro}-nav2-lifecycle-manager"
   "libgtsam-dev"
-  "python3-venv"
+  "nlohmann-json3-dev"
+  "libpng-dev"
+  "zlib1g-dev"
+  "libssl-dev"
+  "libboost-system-dev"
+  "libgtest-dev"
   "git-lfs"
   "just"
 )
@@ -127,18 +132,33 @@ check_deps() {
 
   if command -v node >/dev/null 2>&1; then
     if node_ok; then
-      report_ok "node $(node --version)（满足 Vite 7 的 ≥20.19）"
+      report_ok "node $(node --version)（满足 Nuxt 4 的 ≥20.19）"
     else
-      report_warn "node $(node --version) 过旧：前端构建需 ≥20.19，建议 nvm/NodeSource 安装"
+      report_warn "node $(node --version) 过旧：Nuxt 4 前端构建需 ≥20.19，建议 nvm/NodeSource 安装"
     fi
   else
-    report_warn "未安装 node：nav_web 前端无法构建，相机控制台也不会启动"
+    report_warn "未安装 node：ORION/web 前端无法构建，相机控制台也不会启动"
   fi
 
-  if [ -f "$ws/src/nav_web/requirements.txt" ]; then
-    report_ok "$ws/src/nav_web/requirements.txt"
+  local dep
+  for dep in nlohmann_json libpng zlib openssl; do
+    if pkg-config --exists "$dep" 2>/dev/null; then
+      report_ok "pkg-config $dep $(pkg-config --modversion "$dep")"
+    else
+      report_miss "pkg-config $dep（C++ 后端编译需要）"
+      missing+=("$dep 开发包")
+    fi
+  done
+  if [ -f /usr/include/boost/beast.hpp ]; then
+    report_ok "boost/beast.hpp"
   else
-    report_warn "未找到 $ws/src/nav_web/requirements.txt（NAV_WS_DIR 是否正确？）"
+    report_miss "boost/beast.hpp（libboost-system-dev）"
+    missing+=("libboost-system-dev")
+  fi
+  if [ -f "$ws/src/nav_web/CMakeLists.txt" ]; then
+    report_ok "$ws/src/nav_web/CMakeLists.txt"
+  else
+    report_warn "未找到 $ws/src/nav_web/CMakeLists.txt（NAV_WS_DIR 是否正确？）"
   fi
 
   if udev_rule_present; then
@@ -185,8 +205,7 @@ install_deps() {
 
   echo
   echo "下一步："
-  echo "  just --justfile $deploy_dir/justfile venv     # 创建 .venv-nav-web"
-  echo "  just --justfile $deploy_dir/justfile build    # 构建 nav-ws"
+  echo "  just --justfile $deploy_dir/justfile build    # 构建 nav-ws（含 C++ 后端）"
   echo "  just --justfile $deploy_dir/justfile check    # 部署自检"
 }
 
