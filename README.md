@@ -23,8 +23,8 @@ git config core.hooksPath .githooks
 chmod +x .githooks/*
 ```
 
-开发流程、代码归属与提交前检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；分支名与提交信息的
-逐条规则见 [docs/git-conventions.md](docs/git-conventions.md)。业务代码请进入
+开发流程、代码归属与提交前检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；提交信息模板见
+[.gitmessage](.gitmessage)，钩子规则见 CONTRIBUTING.md。业务代码请进入
 `nav-ws/` 或 `web/` 仓库提交。
 
 ---

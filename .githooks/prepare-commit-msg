@@ -21,5 +21,5 @@ cat >> "$file" <<EOF
 # subject: 中文简述，结尾不加句号，≤${SUBJECT_MAX_LEN} 显示宽度
 # 多类改动用 "; " 连接: fix(repo): xxx; docs: xxx
 # 正文与标题之间空一行，单行 ≤${BODY_LINE_MAX_LEN} 显示宽度
-# 详细规约见 docs/git-conventions.md
+# 模板: .gitmessage；说明见 CONTRIBUTING.md
 EOF

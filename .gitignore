@@ -2,7 +2,7 @@
 #  子项目：nav-ws 与 web 各自是独立 Git 仓库
 #  主仓库只收顶层文件与文档；如要改为 submodule，
 #  删除下面两行后执行: git submodule add <url> <path>
-#  详见 docs/git-conventions.md
+#  详见 CONTRIBUTING.md
 # ============================================================
 /nav-ws/
 /web/

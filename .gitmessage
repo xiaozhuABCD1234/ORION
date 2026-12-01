@@ -1,0 +1,19 @@
+# 提交信息模板：以 # 开头的行会被 Git 忽略。
+#
+# 格式：<type>(<scope>): <subject>
+#
+# type：feat fix perf docs style refactor test build ci chore revert merge
+# scope：repo docs hooks ci deps workspace nav-ws web deploy（可省略）
+# subject：中文简述，结尾不加句号，显示宽度 ≤ 72（中文按 2 列）
+# 多类改动：fix(repo): 修正钩子路径; docs: 补充说明（每段单独校验）
+# 破坏性改动：在 type/scope 后加 !，并在正文说明迁移方式
+#
+# 正文与 subject 之间空一行；正文单行显示宽度 ≤ 100。
+#
+# 示例：
+#   feat(deploy): 新增 systemd 安装入口
+#
+#   - 单元路径由安装脚本渲染
+#   - 支持 --dry-run 校验
+#
+# 完整流程见 CONTRIBUTING.md，规则由 .githooks 强制校验。

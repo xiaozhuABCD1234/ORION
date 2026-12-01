@@ -1,7 +1,7 @@
 # 开发与贡献规范 (Contributing Guidelines)
 
 本文档定义 ORION 主仓库的工程边界、代码归属、配置约定、部署口径与提交前检查标准。
-分支与提交信息的逐条规则见 [docs/git-conventions.md](docs/git-conventions.md)，两者冲突时以该文件为准。
+提交信息模板见 [.gitmessage](.gitmessage)，分支名、提交信息与文件约束由 `.githooks/` 强制校验。
 
 ---
 
@@ -136,6 +136,7 @@ sudo just --justfile deploy/justfile install-systemd "$USER"
 
 ```bash
 git config core.hooksPath .githooks
+git config commit.template .gitmessage
 chmod +x .githooks/*
 ```
 

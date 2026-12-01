@@ -39,7 +39,7 @@ fi
 if [ "$rc" -ne 0 ]; then
   echo >&2 "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   echo >&2 "提交信息未通过规约校验，详见上方 ✘ 条目"
-  echo >&2 "规约: docs/git-conventions.md"
+  echo >&2 "规约: CONTRIBUTING.md；模板: .gitmessage"
   echo >&2 "跳过校验: git commit --no-verify（仅限本地临时提交）"
   echo >&2 "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 fi
