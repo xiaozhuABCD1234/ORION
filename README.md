@@ -1,0 +1,27 @@
+# ORION
+
+**Omni-Robot Interactive Online Navigation**
+
+ORION 是一个面向全向机器人（Omni-Robot）的交互式在线导航系统，提供实时建图、在线路径规划、人机交互控制与仿真验证能力。系统采用 Web 控制台 + 机器人端在线导航内核的架构，支持在真实机器人与仿真环境之间切换。
+
+> 状态：开发中
+
+## 仓库结构与开发
+
+| 路径 | 说明 |
+| --- | --- |
+| `nav-ws/` | 机器人端 ROS 2 导航内核，独立仓库 |
+| `web/` | Web 控制台，独立仓库 |
+| `docs/` | 主仓库文档 |
+
+首次克隆后启用 Git 钩子（分支名、提交信息、文件大小等校验）：
+
+```bash
+git config core.hooksPath .githooks
+chmod +x .githooks/*
+```
+
+完整规约见 [docs/git-conventions.md](docs/git-conventions.md)。业务代码请进入
+`nav-ws/` 或 `web/` 仓库提交。
+
+---

@@ -1,0 +1,31 @@
+{
+  "configurations": [
+    {
+      "browse": {
+        "databaseFilename": "${workspaceFolder}/.vscode/browse.vc.db",
+        "limitSymbolsToIncludedHeaders": false
+      },
+      "includePath": [
+        "/opt/ros/jazzy/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/costmap_2d/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/esdf/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/filter/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/ground_segmentation/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/occupancy_map_2d/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/planner/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/point_lio_backend/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/point_lio_ros2/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/relocalization/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/robot_control/include/**",
+        "/home/xiaozhu/Projects/ORION/nav-ws/src/robot_model/include/**",
+        "/usr/include/**"
+      ],
+      "name": "ros2",
+      "intelliSenseMode": "gcc-x64",
+      "compilerPath": "/usr/bin/gcc",
+      "cStandard": "gnu11",
+      "cppStandard": "c++17"
+    }
+  ],
+  "version": 4
+}
