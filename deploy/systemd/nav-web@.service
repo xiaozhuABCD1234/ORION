@@ -1,5 +1,5 @@
 [Unit]
-Description=ORION nav-ws 浏览器导航控制台 (nav_web, %i)
+Description=ORION nav_web 后端（REST/WebSocket，127.0.0.1:18091，%i）
 After=network-online.target
 Wants=network-online.target
 

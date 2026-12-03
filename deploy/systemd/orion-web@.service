@@ -1,0 +1,19 @@
+[Unit]
+Description=ORION Web 控制台（导航 + 云台，Nitro，%i）
+After=network-online.target nav-web@%i.service
+Wants=network-online.target nav-web@%i.service
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=@ORION_ROOT@/web/console
+# 可选覆盖：sudo mkdir -p /etc/orion && 写入 WEB_*/NAV_BACKEND/ORION_WEB_DATA 等变量
+EnvironmentFile=-/etc/orion/orion-web.env
+ExecStart=@ORION_ROOT@/deploy/scripts/run_web_console.sh
+Restart=on-failure
+RestartSec=2
+KillMode=control-group
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

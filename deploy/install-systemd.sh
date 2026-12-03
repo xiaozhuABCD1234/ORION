@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 安装 nav-ws 运行所需的 systemd 单元。
+# 安装 ORION 运行所需的 systemd 单元。
 #   默认:        sudo ./install-systemd.sh [运行用户]
 #   --dry-run:   只渲染到临时目录并校验，不写 /etc、不改服务
 #                ./install-systemd.sh --dry-run
@@ -18,7 +18,7 @@ if [ "$dry_run" -eq 0 ]; then
     exit 1
   fi
   if [ -z "$unit_user" ] || [ "$unit_user" = "root" ]; then
-    echo "请指定运行 nav-ws 的普通用户，例如：sudo $0 xiaozhu" >&2
+    echo "请指定运行 ORION 的普通用户，例如：sudo $0 xiaozhu" >&2
     exit 1
   fi
 fi
@@ -30,6 +30,10 @@ ws="${NAV_WS_DIR:-$orion_root/nav-ws}"
 if [ ! -f "$ws/install/setup.bash" ]; then
   echo "警告：$ws/install/setup.bash 不存在，服务启动前请先构建 nav-ws" >&2
 fi
+
+# nav-web@（后端）与 orion-web@（Web 控制台）成对启用；nav-prior-map@ 按需手动启动
+template_units=(nav-web@.service orion-web@.service nav-prior-map@.service)
+enable_units=(nav-web@ orion-web@)
 
 sed_escape() {
   printf '%s' "$1" | sed 's/[&|\\]/\\&/g'
@@ -46,12 +50,14 @@ render_unit() {
 if [ "$dry_run" -eq 1 ]; then
   out_dir="$(mktemp -d)"
   trap 'rm -rf "$out_dir"' EXIT
-  for unit in nav-web@.service nav-prior-map@.service; do
+  rendered=()
+  for unit in "${template_units[@]}"; do
     render_unit "$unit" "$out_dir/$unit"
+    rendered+=("$out_dir/$unit")
     echo "已渲染 $out_dir/$unit"
   done
   if command -v systemd-analyze >/dev/null 2>&1; then
-    systemd-analyze verify "$out_dir/nav-web@.service" "$out_dir/nav-prior-map@.service"
+    systemd-analyze verify "${rendered[@]}"
     echo "systemd-analyze verify 通过"
   else
     echo "未找到 systemd-analyze，跳过单元校验"
@@ -62,22 +68,26 @@ fi
 
 unit_dir=/etc/systemd/system
 install -d "$unit_dir"
-for unit in nav-web@.service nav-prior-map@.service; do
+for unit in "${template_units[@]}"; do
   render_unit "$unit" "$unit_dir/$unit"
   echo "已安装 $unit_dir/$unit"
 done
 
 systemctl daemon-reload
-systemctl enable "nav-web@$unit_user.service"
+for unit in "${enable_units[@]}"; do
+  systemctl enable "$unit$unit_user.service"
+done
 
 cat <<EOF
 
 完成。常用命令：
-  sudo systemctl start  nav-web@$unit_user
-  sudo systemctl status nav-web@$unit_user
-  journalctl -u nav-web@$unit_user -f
+  sudo systemctl start  nav-web@$unit_user orion-web@$unit_user
+  sudo systemctl status nav-web@$unit_user orion-web@$unit_user
+  journalctl -u nav-web@$unit_user -u orion-web@$unit_user -f
   sudo systemctl start  nav-prior-map@$unit_user   # 需要先验地图时手动启动
 
-环境变量覆盖：在 /etc/orion/nav-ws.env 写 KEY=VALUE（变量见 deploy/README.md），
-systemctl restart 后生效。
+端口：orion-web 对外 18090，nav_web 后端仅监听 127.0.0.1:18091。
+
+环境变量覆盖：/etc/orion/nav-ws.env（NAV_*）、/etc/orion/orion-web.env（WEB_* 等），
+变量见 deploy/README.md，systemctl restart 后生效。
 EOF

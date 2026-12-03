@@ -55,9 +55,12 @@ apt_pkgs=(
   "nlohmann-json3-dev"
   "libpng-dev"
   "zlib1g-dev"
+  "libzip-dev"
   "libssl-dev"
   "libboost-system-dev"
   "libgtest-dev"
+  "ffmpeg"
+  "pkg-config"
   "git-lfs"
   "just"
 )
@@ -134,14 +137,14 @@ check_deps() {
     if node_ok; then
       report_ok "node $(node --version)（满足 Nuxt 4 的 ≥20.19）"
     else
-      report_warn "node $(node --version) 过旧：Nuxt 4 前端构建需 ≥20.19，建议 nvm/NodeSource 安装"
+      report_warn "node $(node --version) 过旧：Nuxt 4 Web 控制台构建需 ≥20.19，建议 nvm/NodeSource 安装"
     fi
   else
-    report_warn "未安装 node：ORION/web 前端无法构建，相机控制台也不会启动"
+    report_warn "未安装 node：web/console 无法构建，orion-web 服务也无法启动（需 Node ≥ 20.19）"
   fi
 
   local dep
-  for dep in nlohmann_json libpng zlib openssl; do
+  for dep in nlohmann_json libpng zlib libzip openssl; do
     if pkg-config --exists "$dep" 2>/dev/null; then
       report_ok "pkg-config $dep $(pkg-config --modversion "$dep")"
     else
@@ -205,8 +208,8 @@ install_deps() {
 
   echo
   echo "下一步："
-  echo "  just --justfile $deploy_dir/justfile build    # 构建 nav-ws（含 C++ 后端）"
-  echo "  just --justfile $deploy_dir/justfile check    # 部署自检"
+  echo "  just --justfile $deploy_dir/justfile build      # 构建 nav-ws（含 C++ 后端）"
+  echo "  just --justfile $deploy_dir/justfile web-build  # 构建 Web 控制台（web/console）"
 }
 
 install_udev_rules() {

@@ -1,8 +1,12 @@
 # ORION 部署层（deploy/）
 
-nav-ws 只保留 ROS 2 导航内核（源码、launch、测试）与 C++（rclcpp）后端。依赖安装、构建入口、
-开机自启、运行包装脚本与机器相关路径归本目录管理，部署改动不再需要改 `nav-ws/`。
-浏览器前端（导航页面、相机/云台控制台）在独立仓库 `web/`，与本目录共同完成构建。
+nav-ws 只保留 ROS 2 导航内核（源码、launch、测试）与 C++（rclcpp）后端 `nav_web`。
+依赖安装、构建入口、开机自启、运行包装脚本与机器相关路径归本目录管理，部署改动不需要改
+`nav-ws/` 或 `web/`。
+
+浏览器端只有**一个 Nuxt 应用**：独立仓库 `web/console`（由原相机/云台控制台应用改名后，
+并入导航上位机功能区）。它由 Nitro（Node）在 **18090** 对外服务，
+并把 `/nav-api/**`、`/nav-ws/state` 反代到 `nav_web`；`nav_web` 只监听 **127.0.0.1:18091**。
 
 ## 快速开始
 
@@ -13,9 +17,11 @@ alias djust='just --justfile deploy/justfile'
 
 djust deps --check     # 只检查系统依赖
 djust deps             # 安装缺失依赖（内部 sudo；D435i 加 --with-udev）
-djust build           # 构建 nav-ws（参数透传，如 djust build --packages-select bringup）
-djust web-build       # 构建导航页面与相机控制台前端（Node ≥ 20.19）
-djust check           # 部署自检：不写系统、不启动服务
+djust build            # 构建 nav-ws（参数透传，如 djust build --packages-select bringup）
+djust web-build        # 构建 Web 控制台产物（Node ≥ 20.19）
+djust check            # 部署自检：不写系统、不启动服务
+djust install-systemd "$USER"   # 安装并启用 nav-web@ / orion-web@
+djust start            # 先启 nav_web 后端，再启 Web 控制台
 ```
 
 `djust deps` 会调用 `sudo apt-get`；systemd 安装与启停见下文。
@@ -26,21 +32,34 @@ djust check           # 部署自检：不写系统、不启动服务
 | --- | --- |
 | `deploy/justfile` | 部署任务入口（依赖、构建、自检、服务控制）；`check` 配方做文件/语法/单元/依赖自检 |
 | `deploy/install-deps.sh` | 依赖检查/安装，支持 `--check`、`--dry-run`、`--with-udev` |
-| `deploy/install-systemd.sh` | 渲染单元中的路径并安装；`--dry-run` 只校验不落盘 |
-| `deploy/systemd/nav-web@.service` | nav_web 上位机（按用户实例化） |
-| `deploy/systemd/nav-prior-map@.service` | 先验地图定位，依赖同名用户的 `nav-web@` |
-| `deploy/scripts/run_nav_web.sh` | 上位机启动包装：加载 ROS、定位后端可执行文件、转交参数（相机控制台由 nav_web 自己拉起） |
+| `deploy/install-systemd.sh` | 渲染单元中的路径并安装/启用；`--dry-run` 只渲染与校验，不落盘 |
+| `deploy/systemd/nav-web@.service` | `nav_web` C++ 后端（按用户实例化，127.0.0.1:18091） |
+| `deploy/systemd/orion-web@.service` | Web 控制台（Nitro，按用户实例化，18090），依赖同名用户的 `nav-web@` |
+| `deploy/systemd/nav-prior-map@.service` | 先验地图定位，按需手动启动，依赖同名用户的 `nav-web@` |
+| `deploy/scripts/run_nav_web.sh` | 后端启动包装：加载 ROS 环境、检查后端可执行文件、转交参数并只监听回环 |
+| `deploy/scripts/run_web_console.sh` | Web 控制台启动包装：检查 Nitro 产物与 node，注入端口/反代/数据目录后 `exec node` |
 | `deploy/scripts/run_prior_map.sh` | 先验图定位启动包装 |
 
-前端源码不在本仓库、也不在 `nav-ws/`：
+Web 源码在独立仓库 `web/`，部署只消费其中的构建产物：
 
 | 路径 | 说明 |
 | --- | --- |
-| `web/nav-console/` | 导航上位机页面（Nuxt 4 SPA），产物 `.output/public/` 由 nav_web 直接读取 |
-| `web/web-console-demo/` | 相机/云台控制台（Nuxt），产物 `.output/` 由 nav_web 拉起，端口 18091 |
+| `web/console/` | 单一 Nuxt 应用：导航上位机 + 相机/云台控制台；产物 `.output/server/index.mjs` 由 Nitro 运行 |
+| `web/console/app/pages/` | 页面入口（导航、云台、设备、预置位、设置等） |
+| `web/console/server/` | Nitro server 路由：`/nav-api/**`、`/nav-ws/state` 反代 nav_web，相机代理等 |
 
 单元里的 `@ORION_ROOT@`、`@NAV_WS_DIR@` 在安装时替换为当前仓库实际路径，
-因此仓库不必固定在 `~/Projects/nav-ws`。
+因此仓库不必固定在 `~/Projects/ORION`。
+
+## 端口与进程
+
+| 端口 | 监听 | 进程 | 说明 |
+| --- | --- | --- | --- |
+| `18090` | `0.0.0.0`（`WEB_HOST` 可改） | `orion-web@<user>` → `node .output/server/index.mjs` | 唯一对外入口：页面 + `/nav-api/**` + `/nav-ws/state` |
+| `18091` | `127.0.0.1`（固定） | `nav-web@<user>` → `nav_web` | 仅本机 REST `/api/**` 与 WebSocket `/ws/state`，不直接对外 |
+
+`orion-web@` 通过 `Wants=`/`After=` 与 `nav-web@` 成对启动；`nav_web` 不托管任何前端文件，
+也不再拉起相机控制台。启动顺序：先 `nav-web@`，再 `orion-web@`；停止顺序相反。
 
 ## 依赖
 
@@ -49,18 +68,32 @@ djust check           # 部署自检：不写系统、不启动服务
 - ROS 2 Jazzy：`pcl-ros`、`pcl-conversions`、`octomap-server`、
   `octomap-rviz-plugins`、`realsense2-camera`、`nav2-map-server`、
   `nav2-lifecycle-manager`
+- 璇玑 Astrall 底盘驱动（轮足四足机器狗，`astrall_hardware` 包）不需要额外 apt 包；
+  真机要带厂商 SDK 压缩包构建：`colcon build --packages-select astrall_hardware
+  --cmake-args -DASTRALL_SDK_ZIP=<ASTRALL_SDK_1.1.1.zip>`，无 SDK 时只构建速度仲裁节点
+  与单元测试（`astrall_bridge` 不构建，bringup 会给出重建提示）
 - `libgtsam-dev`（Ubuntu 24.04 仓库即 4.2；若发行版没有该包，按 GTSAM 官方文档
   源码安装 4.2 到 `/usr/local`）
-- C++ 后端编译依赖：`nlohmann-json3-dev`、`libpng-dev`、`zlib1g-dev`、`libssl-dev`、
-  `libboost-system-dev`、`libgtest-dev`
+- C++ 后端编译依赖：`nlohmann-json3-dev`、`libpng-dev`、`zlib1g-dev`、`libzip-dev`、
+  `libssl-dev`、`libboost-system-dev`、`libgtest-dev`、`pkg-config`（探测 libzip）
+- `ffmpeg`：Web 控制台从海康或小云台读取 RTSP 画面时需要；`djust deps` 会一并安装。
 - `git-lfs`、`just`
 
 其他要求：
 
-- **Node ≥ 20.19**（Nuxt 4 / Vite）：apt 的 `nodejs` 通常是 18，建议用 nvm/NodeSource；
-  只跑 ROS 端、不构建前端时可忽略，相机控制台会自动跳过。
+- **Node ≥ 20.19**（Nuxt 4 / Nitro）：apt 的 `nodejs` 通常是 18，建议用 nvm/NodeSource。
+  Web 控制台是唯一对外入口，因此构建与运行 `orion-web` 都必须满足该版本。
 - **realsense udev 规则**：接 D435i 时用 `djust deps --with-udev` 下载安装；
   离线环境按脚本失败提示手动放置 `99-realsense-libusb.rules`。
+
+## 构建 Web 控制台
+
+```bash
+djust web-build     # 等价于 cd web && npm ci && npm run build
+```
+
+产物为 `web/console/.output/server/index.mjs`，由 `run_web_console.sh` 用 node 启动；
+没有该文件时 `orion-web@` 会立即报错退出，`djust check` 会给出 warn。
 
 ## 无目标机时的验证
 
@@ -68,8 +101,8 @@ djust check           # 部署自检：不写系统、不启动服务
 
 ```bash
 djust deps --check            # 依赖是否齐全（缺失返回非 0）
-djust install-systemd-check   # 渲染单元 + systemd-analyze verify
-djust check                   # 上述 + 脚本语法、文件完整性、后端/前端产物前置条件
+djust install-systemd-check   # 渲染 3 个单元 + systemd-analyze verify
+djust check                   # 上述 + 脚本语法、文件完整性、后端/Web 产物前置条件
 ./deploy/install-deps.sh --dry-run --with-udev   # 只看将执行的命令
 ```
 
@@ -79,64 +112,71 @@ djust check                   # 上述 + 脚本语法、文件完整性、后端
 ## systemd 安装与启用
 
 前置条件：`djust build` 与 `djust web-build` 已执行（C++ 后端随 colcon 构建安装，
-不再需要 Python 虚拟环境）。
+Web 控制台产物由 npm 构建）。
 
 ```bash
 sudo ./deploy/install-systemd.sh "$USER"   # 或 djust install-systemd "$USER"
 
-sudo systemctl start  nav-web@$USER
-sudo systemctl status nav-web@$USER
-journalctl -u nav-web@$USER -f
+sudo systemctl start  nav-web@$USER orion-web@$USER
+sudo systemctl status nav-web@$USER orion-web@$USER
+journalctl -u nav-web@$USER -u orion-web@$USER -f
 sudo systemctl start  nav-prior-map@$USER   # 需要先验地图时手动启动
 ```
 
-`nav-web@` 已 `enable`，随开机启动；`nav-prior-map@` 按需手动启动。
+`nav-web@` 与 `orion-web@` 已 `enable`，随开机启动；`nav-prior-map@` 按需手动启动。
 
 ## 环境变量
 
-脚本从自身位置推导 `ORION` 根目录与 `nav-ws`，以下变量可覆盖默认值。systemd
-通过 `EnvironmentFile=-/etc/orion/nav-ws.env` 读取，文件按 `KEY=VALUE` 每行一项，
-只写需要覆盖的变量。
+脚本从自身位置推导 ORION 根目录、`nav-ws` 与 `web`，以下变量可覆盖默认值。两个服务分别
+通过 `EnvironmentFile=-/etc/orion/nav-ws.env`（`nav-web@`）与
+`EnvironmentFile=-/etc/orion/orion-web.env`（`orion-web@`）读取，文件按 `KEY=VALUE`
+每行一项，只写需要覆盖的变量；`systemctl restart` 后生效。
 
-| 变量 | 默认 | 说明 |
-| --- | --- | --- |
-| `NAV_WS_DIR` | `$ORION_ROOT/nav-ws` | nav-ws 工作区 |
-| `ROS_DISTRO` | `jazzy` | 决定 `/opt/ros/<distro>/setup.bash` |
-| `NAV_WEB_PORT` | `18090` | 上位机端口 |
-| `NAV_WEB_MAP_FRAME` / `NAV_WEB_BASE_FRAME` | `map` / `base_footprint` | 坐标帧 |
-| `NAV_WEB_BAGS` / `NAV_WEB_MAPS` | `bags` / `PCD/web` | 录包与存图目录（相对 nav-ws） |
-| `ORION_WEB_DIR` | `$ORION_ROOT/web` | 前端仓库根目录 |
-| `NAV_WEB_STATIC_DIR` | `$ORION_WEB_DIR/nav-console/.output/public` | 导航页面构建目录 |
-| `NAV_WEB_CAMERA_CONSOLE_DIR` | `$ORION_WEB_DIR/web-console-demo` | 相机控制台目录 |
-| `NAV_WEB_CAMERA_PORT` / `NAV_WEB_CAMERA_DATA` | `18091` / `~/.ros/nav_web/camera-console` | 相机控制台端口与数据目录 |
-| `NAV_PRIOR_MAP_DIR` | `$NAV_WS_DIR/PCD` | 先验地图目录 |
-| `NAV_PRIOR_MAP_YAML` | `map_loops_cropped_1.yaml` | 先验 2D 地图 |
+| 变量 | 默认 | 所属单元 | 说明 |
+| --- | --- | --- | --- |
+| `NAV_WS_DIR` | `$ORION_ROOT/nav-ws` | `nav-web@` | nav-ws 工作区 |
+| `ROS_DISTRO` | `jazzy` | `nav-web@` | 决定 `/opt/ros/<distro>/setup.bash` |
+| `NAV_WEB_PORT` | `18091` | `nav-web@` | 后端监听端口（固定绑 `127.0.0.1`） |
+| `NAV_WEB_MAP_FRAME` / `NAV_WEB_BASE_FRAME` | `map` / `base_footprint` | `nav-web@` | 坐标帧 |
+| `NAV_WEB_BAGS` / `NAV_WEB_MAPS` | `bags` / `PCD/web` | `nav-web@` | 录包与存图目录（相对 nav-ws） |
+| `ORION_WEB_DIR` | `$ORION_ROOT/web` | `orion-web@` | Web 仓库根目录 |
+| `WEB_HOST` | `0.0.0.0` | `orion-web@` | Nitro 监听地址 |
+| `WEB_PORT` | `18090` | `orion-web@` | Nitro 对外端口 |
+| `NITRO_HOST` / `NITRO_PORT` | 同 `WEB_HOST` / `WEB_PORT` | `orion-web@` | Nitro 原生覆盖变量（一般不用） |
+| `NAV_BACKEND` | `http://127.0.0.1:18091` | `orion-web@` | Nitro 反代的 nav_web 地址 |
+| `ORION_WEB_DATA` | `$ORION_WEB_DIR/.data` | `orion-web@` | 云台配置等运行时数据目录（注入 `CAMERA_CONSOLE_DATA_DIR`） |
+| `NAV_PRIOR_MAP_DIR` | `$NAV_WS_DIR/PCD` | `nav-prior-map@` | 先验地图目录 |
+| `NAV_PRIOR_MAP_YAML` | `map_loops_cropped_1.yaml` | `nav-prior-map@` | 先验 2D 地图 |
 
 非 systemd 场景可直接：
 
 ```bash
-export NAV_WEB_PORT=18090
-./deploy/scripts/run_nav_web.sh
+export NAV_WEB_PORT=18091 WEB_PORT=18090 NAV_BACKEND=http://127.0.0.1:18091
+./deploy/scripts/run_nav_web.sh &     # 或先启动 nav_web 服务
+./deploy/scripts/run_web_console.sh
 ```
 
 ## 迁移说明
 
-原 `nav-ws/scripts/systemd/`、`nav-ws/scripts/run_nav_web.sh`、
-`nav-ws/scripts/run_prior_map.sh`，以及 nav-ws README 中的依赖安装步骤，已迁入
-本目录：
-
-- 单元文件名由 `nav-web.service` 改为模板 `nav-web@.service`，原单元里
-  `User=%i` 在非模板单元下取不到值，且 `nav-prior-map@` 依赖的
-  `nav-web@%i.service` 此前并不存在，本次一并修正；
-- 路径不再写死 `/home/<user>/Projects/nav-ws`，改由安装脚本渲染；
-- `just realsense-setup` 是从未实现的配方，改由 `djust deps --with-udev` 承担；
-- 相机控制台启动逻辑收拢到 nav_web 后端，`nav_web.launch.py` 与部署包装不再各自复制；
-- 导航页面（原 `nav-ws/src/nav_web/frontend`）与相机控制台源码（原
-  `nav-ws/src/nav_web/camera_console`）迁到 `web/nav-console`、`web/web-console-demo`，
-  `nav-ws` 只保留后端；前端产物不再打进 `share/nav_web`；
+- 原 `nav-ws/scripts/systemd/`、`nav-ws/scripts/run_nav_web.sh`、
+  `nav-ws/scripts/run_prior_map.sh`，以及 nav-ws README 中的依赖安装步骤，已迁入本目录；
+  旧的 systemd 单元若已安装，请先 `sudo systemctl disable --now nav-web`（如启用过）
+  并删除 `/etc/systemd/system/nav-web.service`，再执行安装步骤。
+- 单元文件名由 `nav-web.service` 改为模板 `nav-web@.service`；路径不再写死
+  `/home/<user>/Projects/nav-ws`，改由安装脚本渲染。
+- 原先独立的两个前端（导航页面 `web/nav-console`、相机/云台控制台
+  `web/web-console-demo`）**已合并为单一 Nuxt 应用 `web/console`**；原 `nav-console`
+  与 `web-console-demo` 目录删除，`web/` 根只保留 workspaces 与 `console`、SDK。
+- `nav_web` 不再托管前端静态文件、也不再拉起相机控制台：它只提供 REST `/api/**` 与
+  WebSocket `/ws/state`，绑定 `127.0.0.1:18091`；对外页面与反代全部由 `orion-web@`
+  （Nitro）承担。`--static-dir`、`--camera-console*` 等后端参数随之废弃。
+- `NAV_WEB_STATIC_DIR`、`NAV_WEB_CAMERA_CONSOLE_DIR`、`NAV_WEB_CAMERA_PORT`、
+  `NAV_WEB_CAMERA_DATA` 等前端相关环境变量已移除，改由 `ORION_WEB_DIR`、`WEB_HOST`、
+  `WEB_PORT`、`NAV_BACKEND`、`ORION_WEB_DATA` 描述。
+- `just realsense-setup` 是从未实现的配方，realsense udev 规则改由
+  `djust deps --with-udev` 承担。
 - 后端由 Python（FastAPI + rclpy）重构为 C++（rclcpp + Boost.Beast + libpng），
-  REST/WebSocket 契约不变；`.venv-nav-web` 与 `requirements.txt` 不再需要；
+  REST/WebSocket 契约不变；`.venv-nav-web` 与 `requirements.txt` 不再需要。
+- 与 nav_web 功能重叠的旧 `web_bridge` 已删除；网页侧统一走 nav_web 的 HTTP/WebSocket
+  接口，`slam.launch.py` 的 `web:=` / `bags_dir:=` / `maps_dir:=` 参数一并移除。
 - `fuse_maps.py` 属离线地图工具，仍留在 `nav-ws/scripts/`。
-
-旧的 systemd 单元若已安装，请先 `sudo systemctl disable --now nav-web`（如启用过）
-并删除 `/etc/systemd/system/nav-web.service`，再执行上面的安装步骤。
