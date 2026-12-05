@@ -21,6 +21,10 @@ if [ "$dry_run" -eq 0 ]; then
     echo "请指定运行 ORION 的普通用户，例如：sudo $0 xiaozhu" >&2
     exit 1
   fi
+  if [[ ! "$unit_user" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+    echo "无法为该用户名生成导航服务重启权限：$unit_user" >&2
+    exit 1
+  fi
 fi
 
 deploy_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -31,8 +35,8 @@ if [ ! -f "$ws/install/setup.bash" ]; then
   echo "警告：$ws/install/setup.bash 不存在，服务启动前请先构建 nav-ws" >&2
 fi
 
-# nav-web@（后端）与 orion-web@（Web 控制台）成对启用；nav-prior-map@ 按需手动启动
-template_units=(nav-web@.service orion-web@.service nav-prior-map@.service)
+# nav-web@（后端）与 orion-web@（Web 控制台）成对启用；先验定位/导航栈按需启动。
+template_units=(nav-web@.service orion-web@.service nav-prior-map@.service nav-stack@.service orion-lichtblick.service)
 enable_units=(nav-web@ orion-web@)
 
 sed_escape() {
@@ -67,6 +71,12 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 
 unit_dir=/etc/systemd/system
+restart_rule="$(mktemp)"
+trap 'rm -f "$restart_rule"' EXIT
+printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl restart nav-stack@%s.service\n' \
+  "$unit_user" "$unit_user" >"$restart_rule"
+visudo -cf "$restart_rule"
+install -m 0440 "$restart_rule" "/etc/sudoers.d/orion-nav-stack-$unit_user"
 install -d "$unit_dir"
 for unit in "${template_units[@]}"; do
   render_unit "$unit" "$unit_dir/$unit"
@@ -77,17 +87,25 @@ systemctl daemon-reload
 for unit in "${enable_units[@]}"; do
   systemctl enable "$unit$unit_user.service"
 done
+systemctl enable orion-lichtblick.service
 
 cat <<EOF
 
 完成。常用命令：
   sudo systemctl start  nav-web@$unit_user orion-web@$unit_user
+  sudo systemctl start  orion-lichtblick
   sudo systemctl status nav-web@$unit_user orion-web@$unit_user
-  journalctl -u nav-web@$unit_user -u orion-web@$unit_user -f
+  sudo systemctl status orion-lichtblick
+  journalctl -u nav-web@$unit_user -u orion-web@$unit_user -u orion-lichtblick -f
   sudo systemctl start  nav-prior-map@$unit_user   # 需要先验地图时手动启动
 
-端口：orion-web 对外 18090，nav_web 后端仅监听 127.0.0.1:18091。
+端口：orion-web 对外 18090，Lichtblick 对外 18092，Foxglove WebSocket 为 8765；
+nav_web 后端仅监听 127.0.0.1:18091。
 
-环境变量覆盖：/etc/orion/nav-ws.env（NAV_*）、/etc/orion/orion-web.env（WEB_* 等），
-变量见 deploy/README.md，systemctl restart 后生效。
+环境变量覆盖：/etc/orion/nav-ws.env（NAV_*）、/etc/orion/orion-web.env（WEB_* 等）、
+/etc/orion/visualizer.env（LICHTBLICK_* / FOXGLOVE_*），变量见 deploy/README.md，
+systemctl restart 后生效。
+
+更新 Lichtblick 镜像：sudo docker pull ghcr.io/lichtblick-suite/lichtblick:latest，
+然后 sudo systemctl restart orion-lichtblick。
 EOF

@@ -31,6 +31,8 @@ export NITRO_HOST="${NITRO_HOST:-$HOST}"
 export NITRO_PORT="${NITRO_PORT:-$PORT}"
 # Nitro 反代目标：nav_web 的 REST /api/** 与 WebSocket /ws/state
 export NAV_BACKEND="${NAV_BACKEND:-http://127.0.0.1:18091}"
+export LICHTBLICK_PORT="${LICHTBLICK_PORT:-18092}"
+export FOXGLOVE_PORT="${FOXGLOVE_PORT:-8765}"
 # 云台配置等运行时数据；默认放在 web/.data（不进版本库）
 export CAMERA_CONSOLE_DATA_DIR="${ORION_WEB_DATA:-$web_dir/.data}"
 

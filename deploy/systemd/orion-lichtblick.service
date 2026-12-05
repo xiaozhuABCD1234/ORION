@@ -1,0 +1,21 @@
+[Unit]
+Description=ORION 自托管 Lichtblick Web 可视化
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=exec
+Environment=LICHTBLICK_IMAGE=ghcr.io/lichtblick-suite/lichtblick:latest
+Environment=LICHTBLICK_BIND=0.0.0.0
+Environment=LICHTBLICK_PORT=18092
+EnvironmentFile=-/etc/orion/visualizer.env
+ExecStart=/usr/bin/docker run --rm --pull=missing --name orion-lichtblick --publish ${LICHTBLICK_BIND}:${LICHTBLICK_PORT}:8080 --volume "@ORION_ROOT@/deploy/visualization/orion-3d-layout.json:/lichtblick/default-layout.json" ${LICHTBLICK_IMAGE}
+ExecStop=/usr/bin/docker stop --time 10 orion-lichtblick
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target
