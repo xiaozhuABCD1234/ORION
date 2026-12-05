@@ -8,6 +8,7 @@ Type=simple
 User=%i
 WorkingDirectory=@NAV_WS_DIR@
 EnvironmentFile=-/etc/orion/nav-ws.env
+EnvironmentFile=-/etc/orion/visualizer.env
 ExecStart=/bin/bash @ORION_ROOT@/deploy/scripts/run_prior_map.sh
 Restart=on-failure
 RestartSec=5

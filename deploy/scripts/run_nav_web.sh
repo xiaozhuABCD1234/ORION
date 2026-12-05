@@ -28,5 +28,7 @@ fi
 exec "$backend_bin" --host 127.0.0.1 --port "${NAV_WEB_PORT:-18091}" \
   --map-frame "${NAV_WEB_MAP_FRAME:-map}" \
   --base-frame "${NAV_WEB_BASE_FRAME:-base_footprint}" \
+  --chassis-enabled-topic "${NAV_WEB_CHASSIS_ENABLED_TOPIC:-/astrall/enabled}" \
+  --chassis-enable-service "${NAV_WEB_CHASSIS_ENABLE_SERVICE:-/astrall/enable}" \
   --bags-dir "${NAV_WEB_BAGS:-bags}" \
   --maps-dir "${NAV_WEB_MAPS:-PCD/web}" "$@"

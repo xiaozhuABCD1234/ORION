@@ -1,0 +1,18 @@
+[Unit]
+Description=ORION 导航栈 (SLAM + MPPI, %i)
+After=network-online.target nav-web@%i.service
+Wants=network-online.target nav-web@%i.service
+Conflicts=nav-prior-map@%i.service
+
+[Service]
+Type=exec
+User=%i
+WorkingDirectory=@NAV_WS_DIR@
+EnvironmentFile=-/etc/orion/nav-ws.env
+EnvironmentFile=-/etc/orion/nav-stack.env
+EnvironmentFile=-/etc/orion/visualizer.env
+ExecStartPre=/bin/bash @ORION_ROOT@/deploy/scripts/run_nav_stack.sh --check
+ExecStart=/bin/bash @ORION_ROOT@/deploy/scripts/run_nav_stack.sh
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=15
