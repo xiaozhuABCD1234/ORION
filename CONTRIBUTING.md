@@ -13,11 +13,13 @@ ORION 是“主仓库 + 两个独立子仓库”的结构，**业务代码不在
 | --- | --- | --- |
 | 根目录 | 本仓库 | `README.md`、`CONTRIBUTING.md`、`docs/`、`.githooks/`、工作区级配置 |
 | `deploy/` | 本仓库 | systemd 单元、启动包装脚本、装机文档 |
-| `nav-ws/` | 独立仓库 `A2W-ws` | ROS 2 导航内核：包、launch、测试、`just` 配方 |
-| `web/` | 独立仓库 `web-console` | Web 控制台：导航 + 相机/云台的单一 Nuxt 应用与 SDK |
+| `nav-ws/` | submodule `nav-ws` | ROS 2 导航内核：包、launch、测试、`just` 配方 |
+| `web/` | submodule `web-console` | Web 控制台：导航 + 相机/云台的单一 Nuxt 应用与 SDK |
 
-- `.gitignore` 默认忽略 `/nav-ws/` 与 `/web/`，避免把嵌套仓库误加为无 `.gitmodules` 的 gitlink；
-  `pre-commit` 会拦截这类引用。
+- `nav-ws/` 与 `web/` 以 submodule 形式纳入主仓库，主仓库只记录它们指向的 commit；
+  业务改动仍在子仓库内提交并推送，然后回主仓库更新 gitlink。克隆时用
+  `git clone --recurse-submodules`，或克隆后执行 `git submodule update --init --recursive`。
+  `pre-commit` 会拦截没有 `.gitmodules` 的 gitlink。
 - 新增功能先判断归属：导航算法、ROS 节点、launch 进 `nav-ws/`；页面、组件、SDK 进 `web/`；
   开机自启、路径渲染、运行环境进 `deploy/`；跨仓库说明与规约进 `docs/`。
 - 主仓库一个提交只做一件事；跨仓库改动请在各自仓库分别提交，不要在主仓库“顺带”带上子仓库文件。
