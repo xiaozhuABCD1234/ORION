@@ -1,0 +1,25 @@
+# ORION deploy targets. Mirrors cyan's remote/deploy_targets.yaml.
+#
+# Copy to deploy_targets.local.yaml to override host/user without committing.
+active: orion_boards
+
+# Build-host artifact root (gitignored).
+artifact_root: deploy
+
+# Board-side layout.
+release_root: /opt/orion
+dev_dest: ~/orion_deploy
+
+boards:
+  nuc:
+    host: 192.168.1.10
+    user: orion
+    profile: nuc
+  rk3588:
+    host: 192.168.1.50
+    user: orion
+    profile: rk3588
+  orin:
+    host: 192.168.1.60
+    user: orion
+    profile: orin

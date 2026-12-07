@@ -31,8 +31,10 @@ log/
 bags/
 PCD/
 .colcon_tmp/
+deploy/
 dist/
 .sysroot/
+remote/*.local.yaml
 node_modules/
 .nuxt/
 .output/

@@ -1,7 +1,7 @@
 # ORION 重构方案
 
 > 一个核心 workspace，一套部署；客户端在外围，可替换。
-> 实施状态：M0 扁平化已落地（`23db2df`），详见 `bazel-refactor-progress.md`。
+> 实施状态：M0 扁平化已落地（`23db2df`）；M5 的 remote 脚本已落地并本地验证；M6 待切换默认入口。详见 `bazel-refactor-progress.md`。
 > 结构 = cyan 的平铺核心 + `clients/`。
 
 ## 1. 目标结构

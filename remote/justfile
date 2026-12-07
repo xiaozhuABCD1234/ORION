@@ -30,6 +30,10 @@ check:
 
     echo "== deploy 文件完整性 =="
     for f in install-deps.sh install-systemd.sh justfile README.md \
+      package_orion.sh collect_orion_libs.sh deploy_to_boards.sh package_ota.sh ota_install.sh \
+      launch_autostart.sh build_targets.yaml deploy_targets.yaml \
+      cross/build_cross.sh build_remote.sh lib/targets.py lib/common.sh \
+      orion/env.sh.template orion/run.sh.template orion/exe.list \
       scripts/run_nav_web.sh scripts/run_web_console.sh scripts/run_prior_map.sh scripts/run_nav_stack.sh \
       systemd/nav-web@.service systemd/orion-web@.service systemd/nav-prior-map@.service \
       systemd/nav-stack@.service systemd/orion-lichtblick.service; do
@@ -51,7 +55,7 @@ check:
     done
 
     echo "== Shell 语法 =="
-    for f in "$deploy_dir"/*.sh "$deploy_dir"/scripts/*.sh; do
+    for f in "$deploy_dir"/*.sh "$deploy_dir"/scripts/*.sh "$deploy_dir"/cross/*.sh "$deploy_dir"/lib/*.sh; do
       [ -f "$f" ] || continue
       if bash -n "$f" 2>/dev/null; then
         ok "bash -n $(basename "$f")"
@@ -117,6 +121,42 @@ check:
 # 构建 ROS 工作区（参数透传给根 justfile 的 build）
 build *args:
     just --justfile {{orion_root}}/justfile --working-directory {{orion_root}} build {{args}}
+
+# 交叉/双架构构建（读 remote/build_targets.yaml）
+build-release *args:
+    {{deploy_dir}}/cross/build_cross.sh {{args}}
+
+build-remote *args:
+    {{deploy_dir}}/build_remote.sh {{args}}
+
+# 打包 deploy/<artifact>/orion
+package *args:
+    {{deploy_dir}}/package_orion.sh {{args}}
+
+collect-libs *args:
+    {{deploy_dir}}/collect_orion_libs.sh {{args}}
+
+# 板端部署 / release 激活 / OTA
+deploy-board *args:
+    {{deploy_dir}}/deploy_to_boards.sh {{args}}
+
+ota *args:
+    {{deploy_dir}}/package_ota.sh {{args}}
+
+ota-install *args:
+    sudo {{deploy_dir}}/ota_install.sh {{args}}
+
+env-status:
+    {{orion_root}}/tools/orion_env/orion-env status
+
+env-list:
+    {{orion_root}}/tools/orion_env/orion-env list
+
+activate tag:
+    sudo {{orion_root}}/tools/orion_env/orion-env switch {{tag}}
+
+rollback:
+    sudo {{orion_root}}/tools/orion_env/orion-env rollback
 
 # 构建 Web 控制台产物（单一 Nuxt 应用，需 Node ≥ 20.19）
 web-build:

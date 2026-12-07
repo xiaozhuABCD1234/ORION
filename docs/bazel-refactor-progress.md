@@ -2,7 +2,7 @@
 
 > 对应方案：`docs/bazel-refactor-plan.md`
 > 更新时间：2026-12-07
-> 状态：M0 扁平化完成；M1、M2 完成；M3 已落 17 个包/节点；arm64 原生 runner 验证待 CI
+> 状态：M0 扁平化完成；M1、M2、M3 完成；M5 脚本已落并本地验证；M6 待切换默认入口
 
 ## 1. 已完成
 
@@ -241,6 +241,30 @@ dispatch map 在运行时直接命中已加载的库。C/C++ dispatch 代码静�
    个人 `.bazelrc.user`。
 6. M2 模块已全部抽取；尚未在真实 arm64 原生 runner 上跑 gtest。
 
+### M5 部署（新）
+
+| 项 | 文件 | 状态 |
+| --- | --- | --- |
+| 构建目标 | `remote/build_targets.yaml`、`remote/deploy_targets.yaml` | ✅ |
+| 交叉构建 | `remote/cross/build_cross.sh`、`remote/build_remote.sh` | ✅ 本地 dry-run |
+| 打包 | `remote/package_orion.sh`（colcon/bazel） | ✅ nuc x86 实包 93 MB |
+| 依赖检查 | `remote/collect_orion_libs.sh` | ✅ 32 个 ELF，0 missing |
+| 部署 | `remote/deploy_to_boards.sh` | ✅ dry-run；rsync + manifest + activate + autostart |
+| 板端启动 | `remote/orion/{env.sh,run.sh}.template`、`exe.list` | ✅ 本地 `run.sh` 启停验证 |
+| release | `tools/orion_env/orion-env`、`/opt/orion/{release,current}` | ✅ 脚本落盘 |
+| OTA | `remote/package_ota.sh`、`remote/ota_install.sh` | ✅ nuc zip 11 MB |
+| 自启 | `remote/launch_autostart.sh` | ✅ systemd 单元 dry-run |
+
+本地验证：
+
+```bash
+./remote/package_orion.sh --board nuc --source bazel --version test
+./remote/collect_orion_libs.sh --artifact nuc
+./remote/package_ota.sh --board nuc --tag test
+./remote/deploy_to_boards.sh --board nuc --release test --activate --autostart enable --dry-run
+ORION_DATA_DIR=/tmp/orion-data ORION_PROFILE= ./deploy/nuc/orion/run.sh
+```
+
 ## 5. 下一步
 
 | 阶段 | 工作 |
@@ -249,8 +273,8 @@ dispatch map 在运行时直接命中已加载的库。C/C++ dispatch 代码静�
 | M1 收尾 | Python C 扩展（numpy/libpython，按 arch）、srv/action 支持评估 |
 | M3 | 已落 17 个包/节点；剩余 `sim`（gz 插件，x86-only）与 `astrall_bridge` 厂商 SDK 路径 |
 | M4（可选） | `clients/web` demo 打包：`--client web`、包内 Node、healthz/readyz；不阻塞核心 |
-| M5 | `remote/` 接入 cyan 流程：`build_targets.yaml`、`deploy_targets.yaml`、`package_orion.sh`、`deploy_to_boards.sh`、release/activate、OTA、autostart |
-| M6 | `just` 默认切 Bazel；删除旧 systemd/脚本/deps |
+| M5 | ✅ 已完成；待真实板端联调（NUC/RK3588/Orin） |
+| M6 | `just` 默认切 Bazel；删除旧 systemd/脚本/deps；默认入口改为 `run.sh` |
 
 ## 6. 复现命令
 

@@ -1,0 +1,18 @@
+# ORION build targets. Mirrors cyan's remote/build_targets.yaml.
+#
+# active selects the variant consumed by remote/cross/build_cross.sh.
+# Every board produces one artifact; rk3588 and orin share the arm64 platform.
+active: orion_boards
+
+variants:
+  orion_boards:
+    builds:
+      - board: nuc
+        platform: x86
+        profile: nuc
+      - board: rk3588
+        platform: arm64
+        profile: rk3588
+      - board: orin
+        platform: arm64
+        profile: orin

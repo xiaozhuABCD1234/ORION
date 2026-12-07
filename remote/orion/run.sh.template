@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Release entrypoint. Starts every process in exe.list, one log per process.
+# Refuses to start unless DEPLOY_MANIFEST.toml exists; release installs also
+# require /opt/orion/current to point at this release (written by --activate).
+set -euo pipefail
+
+PREFIX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$PREFIX/env.sh"
+
+MANIFEST="$PREFIX/DEPLOY_MANIFEST.toml"
+if [ ! -f "$MANIFEST" ]; then
+  echo "refusing to start: $MANIFEST is missing (deploy did not finish)" >&2
+  exit 78
+fi
+
+if [ -f "$PREFIX/.release_tag" ]; then
+  release_tag="$(cat "$PREFIX/.release_tag")"
+  current="$(readlink -f /opt/orion/current 2>/dev/null || true)"
+  expected="$(readlink -f "/opt/orion/release/$release_tag" 2>/dev/null || true)"
+  if [ -z "$current" ] || [ "$current" != "$expected" ]; then
+    echo "refusing to start: release $release_tag is not active (current=$current)" >&2
+    exit 78
+  fi
+fi
+
+mkdir -p "$PREFIX/log" "$ORION_DATA_DIR" "$NAV_WEB_BAGS" "$NAV_WEB_MAPS"
+
+pids=()
+names=()
+cleanup() {
+  trap - INT TERM EXIT
+  for pid in "${pids[@]:-}"; do
+    kill -TERM "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+}
+trap cleanup INT TERM EXIT
+
+while IFS='|' read -r name command; do
+  name="${name%%[[:space:]]*}"
+  [ -z "$name" ] && continue
+  case "$name" in \#*) continue ;; esac
+  command="${command# }"
+  [ -z "$command" ] && continue
+  echo "[orion] start $name"
+  setsid bash -c "$command" >"$PREFIX/log/$name.log" 2>&1 &
+  pids+=("$!")
+  names+=("$name")
+done <"$PREFIX/exe.list"
+
+if [ "${#pids[@]}" -eq 0 ]; then
+  echo "refusing to start: $PREFIX/exe.list has no processes" >&2
+  exit 78
+fi
+
+status=0
+while :; do
+  set +e
+  wait -n
+  code=$?
+  set -e
+  if [ "$code" -ne 0 ]; then
+    status="$code"
+    break
+  fi
+  # Optional processes (nav_stack without a profile, demo web) may exit 0.
+  # Keep waiting while at least one core process is still alive.
+  if [ -z "$(jobs -pr)" ]; then
+    status=0
+    break
+  fi
+done
+
+echo "[orion] a process exited (status=$status); stopping the rest" >&2
+for i in "${!pids[@]}"; do
+  echo "[orion] --- ${names[$i]} (tail) ---" >&2
+  tail -n 20 "$PREFIX/log/${names[$i]}.log" >&2 || true
+done
+exit "$status"
