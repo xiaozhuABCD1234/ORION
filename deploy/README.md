@@ -154,6 +154,21 @@ NAV_STACK_PROFILE=/etc/orion/m20-calibration.yaml
 `install-systemd` 为网页运行用户安装该实例的重启权限。
 服务日志可用 `journalctl -u nav-stack@$USER -f` 查看。
 
+### 先验地图重定位
+
+需要让导航栈以先验地图重定位模式启动时，在 `/etc/orion/nav-stack.env` 追加：
+
+```dotenv
+NAV_STACK_RELOCALIZATION=1
+NAV_STACK_RELOCALIZATION_PARAMS=/home/kq/Projects/ORION/nav-ws/PCD/relocalization_indoor.yaml
+NAV_STACK_REQUIRE_RELOCALIZATION=1
+```
+
+`NAV_STACK_RELOCALIZATION_PARAMS` 是重定位参数 yaml（内含 `map.path`，指向先验 PCD）；
+`NAV_STACK_REQUIRE_RELOCALIZATION=1` 表示配准成功前不发布导航用的 `map` TF。改完后在导航页点
+「重启导航栈」即以该模式启动。导航页的「重新定位」按钮调用 `/relocalization/trigger` 重新配准，
+状态字段见 `GET /api/state` 的 `relocalization`。去掉这三行并重启即可退回在线建图模式。
+
 ## 环境变量
 
 脚本从自身位置推导 ORION 根目录、`nav-ws` 与 `web`，以下变量可覆盖默认值。ROS、Web 与可视化服务分别

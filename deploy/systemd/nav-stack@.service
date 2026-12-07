@@ -16,3 +16,6 @@ ExecStart=/bin/bash @ORION_ROOT@/deploy/scripts/run_nav_stack.sh
 KillSignal=SIGINT
 KillMode=mixed
 TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

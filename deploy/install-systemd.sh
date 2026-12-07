@@ -37,7 +37,7 @@ fi
 
 # nav-web@（后端）与 orion-web@（Web 控制台）成对启用；先验定位/导航栈按需启动。
 template_units=(nav-web@.service orion-web@.service nav-prior-map@.service nav-stack@.service orion-lichtblick.service)
-enable_units=(nav-web@ orion-web@)
+enable_units=(nav-web@ orion-web@ nav-stack@)
 
 sed_escape() {
   printf '%s' "$1" | sed 's/[&|\\]/\\&/g'
@@ -73,8 +73,13 @@ fi
 unit_dir=/etc/systemd/system
 restart_rule="$(mktemp)"
 trap 'rm -f "$restart_rule"' EXIT
-printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl restart nav-stack@%s.service\n' \
-  "$unit_user" "$unit_user" >"$restart_rule"
+{
+  printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl restart nav-stack@%s.service\n' \
+    "$unit_user" "$unit_user"
+  # 上位机切换先验地图后需要重启 nav_web 刷新地图/TF 状态
+  printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl restart nav-web@%s.service\n' \
+    "$unit_user" "$unit_user"
+} >"$restart_rule"
 visudo -cf "$restart_rule"
 install -m 0440 "$restart_rule" "/etc/sudoers.d/orion-nav-stack-$unit_user"
 install -d "$unit_dir"
