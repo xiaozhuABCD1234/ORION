@@ -18,6 +18,10 @@ build *args:
     export CMAKE_PREFIX_PATH="${EXTRA#:}:${CMAKE_PREFIX_PATH:-}" && \
     colcon build --base-paths ros/src {{args}} --cmake-args -DCMAKE_BUILD_TYPE=Release'
 
+# 仿真依赖：sim + bringup + nav_web 后端（bringup 不依赖 nav_web，console:=true 需要它）
+build-sim:
+    just build --packages-up-to sim bringup nav_web
+
 # Bazel 构建（迁移期与 colcon 并存；M6 后成为默认入口）
 build-bazel *args:
     bash -c 'source /opt/ros/{{ros_distro}}/setup.bash && cd {{ws}} && \
