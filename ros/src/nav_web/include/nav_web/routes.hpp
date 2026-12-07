@@ -11,7 +11,7 @@
 
 namespace nav_web {
 
-/** HTTP 路由：导航 REST 契约；前端由 ORION/web 的 Nuxt 应用托管，此处不再托管静态产物。 */
+/** HTTP 路由：导航 REST 契约；前端由 ORION/clients/web 的 Nuxt 应用托管，此处不再托管静态产物。 */
 class Routes {
 public:
   Routes(NavAdapter* adapter, MissionRunner* mission, Recorder* recorder, std::string maps_dir);

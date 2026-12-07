@@ -4,7 +4,7 @@
 用法(在工作区根目录):
     source /opt/ros/jazzy/setup.bash
     source install/setup.bash
-    python3 scripts/bench/bench_bag.py bags/bag_20261127_104540 --rate 1.0
+    python3 tools/scripts/bench/bench_bag.py bags/bag_20261127_104540 --rate 1.0
 
 做的事:
   1. 起 slam.launch.py(无真实驱动,use_sim_time,关闭 UI/网络桥/重定位);

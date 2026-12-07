@@ -5,7 +5,7 @@ PNG 由 **libpng** 编码，JSON 用 **nlohmann_json**，地图 YAML 解析用 *
 地图下载的 ZIP 打包用 **libzip**（deflate 压缩，偏移超过 4 GiB 自动转 ZIP64）。
 
 它只提供 ROS 桥接与导航 REST/WebSocket，**不托管任何前端产物**，也不再拉起相机/云台控制台。
-默认只监听内部地址 `127.0.0.1:18091`，由 `ORION/web` 的唯一 Nuxt 应用（`18090`，Nitro）反向
+默认只监听内部地址 `127.0.0.1:18091`，由 `ORION/clients/web` 的唯一 Nuxt 应用（`18090`，Nitro）反向
 代理访问：
 
 | 前端路径 | 代理到 |
@@ -32,7 +32,7 @@ PNG 由 **libpng** 编码，JSON 用 **nlohmann_json**，地图 YAML 解析用 *
 ## 构建与运行
 
 ```bash
-just --justfile deploy/justfile build --packages-select nav_web
+just build --packages-select nav_web
 ros2 launch nav_web nav_web.launch.py
 ```
 
@@ -43,7 +43,7 @@ ros2 launch nav_web nav_web.launch.py host:=127.0.0.1 port:=18091
 ros2 run nav_web nav_web --host 127.0.0.1 --port 18091
 ```
 
-前端开发与部署见 `ORION/web`（Nuxt 单应用）以及部署层 `deploy/README.md`；前端构建不再属于
+前端开发与部署见 `ORION/clients/web`（Nuxt 单应用）以及部署层 `remote/README.md`；前端构建不再属于
 本包。
 
 ## 测试
@@ -70,4 +70,4 @@ gtest 覆盖 PNG 渲染、分块金字塔与内容寻址、地图存储（PGM/YA
 WebSocket，不经过路由。
 
 `/ws/state` 每秒最多推送 5 次：首帧完整，之后只发变化字段；每个连接只保留最新一帧。
-导航模式下才允许下发目标与执行任务；前端依赖见 `ORION/web`。
+导航模式下才允许下发目标与执行任务；前端依赖见 `ORION/clients/web`。

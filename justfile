@@ -61,7 +61,7 @@ bench-bag *args:
     bash -c 'source /opt/ros/{{ros_distro}}/setup.bash && source {{ws}}/install/setup.bash && \
     cd {{ws}} && python3 tools/scripts/bench/bench_bag.py {{args}}'
 
-# 性能基准:Gazebo 无头仿真导航(参数转发给 scripts/bench/bench_sim.py)
+# 性能基准:Gazebo 无头仿真导航(参数转发给 tools/scripts/bench/bench_sim.py)
 bench-sim *args:
     bash -c 'source /opt/ros/{{ros_distro}}/setup.bash && source {{ws}}/install/setup.bash && \
     cd {{ws}} && python3 tools/scripts/bench/bench_sim.py {{args}}'

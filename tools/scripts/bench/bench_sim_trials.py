@@ -6,8 +6,8 @@
 背靠背多目标的整体表现仍可用 `bench_sim.py --goals "..."` 一次跑完。
 
 用法:
-    python3 scripts/bench/bench_sim_trials.py
-    python3 scripts/bench/bench_sim_trials.py --goals "4,0,0;0,4,1.57;-4,0,3.14"
+    python3 tools/scripts/bench/bench_sim_trials.py
+    python3 tools/scripts/bench/bench_sim_trials.py --goals "4,0,0;0,4,1.57;-4,0,3.14"
 """
 
 import argparse

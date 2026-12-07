@@ -7,8 +7,8 @@
 
 用法(工作区根目录):
     source /opt/ros/jazzy/setup.bash && source install/setup.bash
-    python3 scripts/bench/bench_sim.py
-    python3 scripts/bench/bench_sim.py --goals "4,0,0;0,4,1.57" --goal-timeout 60
+    python3 tools/scripts/bench/bench_sim.py
+    python3 tools/scripts/bench/bench_sim.py --goals "4,0,0;0,4,1.57" --goal-timeout 60
 """
 
 import argparse

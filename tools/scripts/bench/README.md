@@ -16,14 +16,14 @@ source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 
 # 回放某个 bag(路径可相对仓库根或 bags/)
-python3 scripts/bench/bench_bag.py bags/bag_20261127_104540 --rate 1
-python3 scripts/bench/bench_bag.py bags/bag_20261129_152546 --playback-duration 240
+python3 tools/scripts/bench/bench_bag.py bags/bag_20261127_104540 --rate 1
+python3 tools/scripts/bench/bench_bag.py bags/bag_20261129_152546 --playback-duration 240
 
 # 仿真:一次会话连续跑多个目标(2026-12-02 已修 MPPI 背靠背/大转向近零输出问题)
-python3 scripts/bench/bench_sim.py --goals "4,0,0;0,4,1.57"
+python3 tools/scripts/bench/bench_sim.py --goals "4,0,0;0,4,1.57"
 
 # 仿真成功率/耗时:每个目标独立会话(每目标同初始状态)
-python3 scripts/bench/bench_sim_trials.py --goals "4,0,0;8,0,0;0,4,1.57;0,-4,-1.57"
+python3 tools/scripts/bench/bench_sim_trials.py --goals "4,0,0;8,0,0;0,4,1.57;0,-4,-1.57"
 ```
 
 结果写到 `.bench/results/<时间戳>_<场景>/`:

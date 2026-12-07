@@ -161,7 +161,7 @@ HttpResponse Routes::handle(const HttpRequest& request) {
       return handle_api(request, path);
     }
     // 只提供 REST；/ws/state 在 HTTP 层直接升级为 WebSocket。前端由
-    // ORION/web 的 Nuxt 应用（18090）托管，Nitro 反向代理到本服务。
+    // ORION/clients/web 的 Nuxt 应用（18090）托管，Nitro 反向代理到本服务。
     throw ApiError(404, "Not Found");
   } catch (const ApiError& error) {
     return error_response(error.status(), error.what());

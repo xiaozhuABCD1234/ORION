@@ -139,13 +139,5 @@ jobs:
         run: bazel test --config=arm64_native --config=unit //...
 
   # -------------------------------------------------------------------------
-  # Web (M4): uncomment when //web targets land.
+  # clients/web is outside Bazel: it owns its npm CI and is not a core gate.
   # -------------------------------------------------------------------------
-  # web:
-  #   name: web build
-  #   runs-on: ubuntu-24.04
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: bazel-contrib/setup-bazel@0.14.0
-  #     - run: bazel build //web:console //deploy:web_bundle
-  #     - run: file bazel-bin/web/node/bin/node
