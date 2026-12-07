@@ -9,11 +9,11 @@ profile="${NAV_STACK_PROFILE:-}"
 case "${NAV_STACK_CHASSIS:-}" in
   m20) chassis=(astrall_driver:=false m20_driver:=true "m20_backend:=${NAV_STACK_M20_BACKEND:-native}") ;;
   astrall) chassis=(astrall_driver:=true m20_driver:=false) ;;
-  *) echo '请在 /etc/orion/nav-stack.env 设置 NAV_STACK_CHASSIS=m20 或 astrall' >&2; exit 78 ;;
+  *) echo '请在 /etc/orion/orion-nav.env 设置 NAV_STACK_CHASSIS=m20 或 astrall' >&2; exit 78 ;;
 esac
 
 if [ ! -f "$profile" ] || [ ! -r "$profile" ]; then
-  echo '请在 /etc/orion/nav-stack.env 设置可读的 NAV_STACK_PROFILE 标定文件路径' >&2
+  echo '请在 /etc/orion/orion-nav.env 设置可读的 NAV_STACK_PROFILE 标定文件路径' >&2
   exit 78
 fi
 if [ ! -f "$ws/install/setup.bash" ]; then
