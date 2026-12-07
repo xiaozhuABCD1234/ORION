@@ -11,6 +11,9 @@
 ## 快速开始
 
 ```bash
+# 0) 新板首次初始化（ROS 依赖、orion 用户、/var/lib/orion、docker）
+sudo ./remote/setup_board_first_boot.sh --user orion
+
 # 1) 构建并打包一块板
 ./remote/cross/build_cross.sh --board rk3588 --package
 # 或只打包当前 install/
@@ -74,6 +77,7 @@ deploy/<artifact>/
 | `deploy_to_boards.sh` | rsync + manifest + release/activate + autostart |
 | `package_ota.sh` / `ota_install.sh` | OTA zip 与板端安装 |
 | `launch_autostart.sh` | 注册 `orion_autostart_<name>.service` |
+| `setup_board_first_boot.sh` | 板端首次依赖、用户、数据目录、docker |
 | `orion/{env.sh,run.sh}.template`、`exe.list` | 板端运行时 |
 | `install-systemd.sh`、`scripts/run_*.sh` | 迁移期 systemd 入口 |
 

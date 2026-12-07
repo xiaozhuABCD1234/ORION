@@ -254,6 +254,7 @@ dispatch map 在运行时直接命中已加载的库。C/C++ dispatch 代码静�
 | release | `tools/orion_env/orion-env`、`/opt/orion/{release,current}` | ✅ 脚本落盘 |
 | OTA | `remote/package_ota.sh`、`remote/ota_install.sh` | ✅ nuc zip 11 MB |
 | 自启 | `remote/launch_autostart.sh` | ✅ systemd 单元 dry-run |
+| 首次初始化 | `remote/setup_board_first_boot.sh` | ✅ 脚本落盘 |
 
 本地验证：
 

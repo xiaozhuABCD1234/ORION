@@ -16,6 +16,7 @@ ACTIVATE=0
 AUTOSTART=""
 BUILD=0
 CLIENT=""
+SOURCE=""
 DRY_RUN=0
 FORCE_DEV=0
 
@@ -27,6 +28,7 @@ usage: deploy_to_boards.sh [--board BOARD | --all] [options]
   --activate        point /opt/orion/current at TAG (implies --release)
   --autostart MODE  enable | disable orion_autostart_<name>.service
   --build           build/package before deploying
+  --source MODE     package source: colcon | bazel (default: platform)
   --client web      package the demo client (opt-in)
   --test            force dev destination even with --release
   --dry-run
@@ -41,6 +43,7 @@ while [[ $# -gt 0 ]]; do
     --activate) ACTIVATE=1; shift ;;
     --autostart) AUTOSTART="${2:?}"; shift 2 ;;
     --build) BUILD=1; shift ;;
+    --source) SOURCE="${2:?}"; shift 2 ;;
     --client) CLIENT="${2:?}"; shift 2 ;;
     --test) FORCE_DEV=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
@@ -83,7 +86,10 @@ for board in "${boards[@]}"; do
   dev_dest="$(target_field "$board" dev_dest)"
 
   if [[ "$BUILD" == "1" || ! -d "$artifact/orion" ]]; then
-    package_args=(--board "$board" --version "$TAG")
+    platform="$(python3 "$TARGETS_PY" builds | awk -v b="$board" '$1 == b { print $2 }')"
+    source="${SOURCE:-colcon}"
+    [[ -z "$SOURCE" && "$platform" == "arm64" ]] && source="bazel"
+    package_args=(--board "$board" --version "$TAG" --source "$source")
     [[ -n "$CLIENT" ]] && package_args+=(--client "$CLIENT")
     if [[ "$DRY_RUN" == "1" ]]; then
       echo "would package: $REMOTE_DIR/package_orion.sh ${package_args[*]}"

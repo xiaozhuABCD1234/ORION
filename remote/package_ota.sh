@@ -11,12 +11,13 @@ TAG=""
 ARTIFACT=""
 OUT="$ORION_ROOT/dist/ota"
 CLIENT=""
+SOURCE=""
 BUILD=0
 DRY_RUN=0
 
 usage() {
   cat <<'EOF'
-usage: package_ota.sh --board BOARD [--tag TAG] [--artifact NAME] [--client web] [--build] [--out DIR] [--dry-run]
+usage: package_ota.sh --board BOARD [--tag TAG] [--artifact NAME] [--client web] [--source colcon|bazel] [--build] [--out DIR] [--dry-run]
 EOF
 }
 
@@ -27,6 +28,7 @@ while [[ $# -gt 0 ]]; do
     --artifact) ARTIFACT="${2:?}"; shift 2 ;;
     --out) OUT="${2:?}"; shift 2 ;;
     --client) CLIENT="${2:?}"; shift 2 ;;
+    --source) SOURCE="${2:?}"; shift 2 ;;
     --build) BUILD=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -41,7 +43,10 @@ ARTIFACT="${ARTIFACT:-$BOARD}"
 ARTIFACT_DIR="$ORION_ROOT/deploy/$ARTIFACT"
 
 if [[ "$BUILD" == "1" || ! -d "$ARTIFACT_DIR/orion" ]]; then
-  package_args=(--board "$BOARD" --version "$TAG")
+  platform="$(python3 "$TARGETS_PY" builds | awk -v b="$BOARD" '$1 == b { print $2 }')"
+  source="${SOURCE:-colcon}"
+  [[ -z "$SOURCE" && "$platform" == "arm64" ]] && source="bazel"
+  package_args=(--board "$BOARD" --version "$TAG" --source "$source")
   [[ -n "$CLIENT" ]] && package_args+=(--client "$CLIENT")
   if [[ "$DRY_RUN" == "1" ]]; then
     echo "would package: $REMOTE_DIR/package_orion.sh ${package_args[*]}"
