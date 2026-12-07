@@ -100,7 +100,12 @@ for board in "${boards[@]}"; do
   else
     dest="$dev_dest"
     rsync_path="rsync"
-    remote_prepare="mkdir -p $dest/orion"
+    if [[ "$DRY_RUN" != "1" ]]; then
+      # Expand ~ on the board so every later path is absolute.
+      ssh "$user@$host" "mkdir -p $dest/orion"
+      dest="$(ssh "$user@$host" "cd $dest && pwd")"
+    fi
+    remote_prepare="mkdir -p '$dest/orion'"
   fi
 
   log "deploy board=$board host=$host dest=$dest"
@@ -148,12 +153,15 @@ EOF
   fi
 
   if [[ -n "$AUTOSTART" ]]; then
-    if [[ -n "$RELEASE" && "$ACTIVATE" == "1" ]]; then
+    name_args=()
+    if [[ -n "$RELEASE" ]]; then
+      # One stable unit name across releases; run.sh checks current itself.
+      name_args=(--name current)
       workspace="$release_root/current"
     else
       workspace="$(ssh "$user@$host" "cd $dest 2>/dev/null && pwd")"
     fi
-    ssh "$user@$host" "sudo bash -s -- --workspace '$workspace' --$AUTOSTART" \
+    ssh "$user@$host" "sudo bash -s -- --workspace '$workspace' ${name_args[*]} --$AUTOSTART" \
       <"$REMOTE_DIR/launch_autostart.sh"
   fi
 

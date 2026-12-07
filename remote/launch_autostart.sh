@@ -37,7 +37,11 @@ WORKSPACE="${WORKSPACE%/}"
 if [[ "$WORKSPACE" == "~"* ]]; then
   WORKSPACE="${HOME}${WORKSPACE#\~}"
 fi
-if [[ -d "$WORKSPACE" ]]; then
+if [[ "$WORKSPACE" == /* ]]; then
+  # Keep a final symlink component (e.g. /opt/orion/current) so switching
+  # current changes what systemd starts; resolve only the parent.
+  WORKSPACE="$(cd "$(dirname "$WORKSPACE")" && pwd)/$(basename "$WORKSPACE")"
+else
   WORKSPACE="$(readlink -f "$WORKSPACE")"
 fi
 [[ -x "$WORKSPACE/orion/run.sh" ]] || {
