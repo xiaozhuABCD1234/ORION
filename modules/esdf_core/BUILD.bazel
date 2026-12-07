@@ -1,0 +1,16 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "esdf_core",
+    srcs = ["src/edt.cpp"],
+    hdrs = glob(["include/esdf_core/*.hpp"]),
+    deps = ["@orion_native//:opencv"],
+)
+
+orion_cc_test(
+    name = "test_edt",
+    src = "test/test_edt.cpp",
+    deps = [":esdf_core"],
+)

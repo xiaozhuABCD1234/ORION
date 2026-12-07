@@ -1,0 +1,158 @@
+#include <rclcpp/rclcpp.hpp>
+#include <pcl_conversions/pcl_conversions.h>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+
+using namespace std;
+
+#define IS_VALID(a)  ((abs(a)>1e8) ? true : false)
+
+typedef pcl::PointXYZINormal PointType;
+typedef pcl::PointCloud<PointType> PointCloudXYZI;
+
+enum LID_TYPE {
+    AVIA = 1, VELO16, OUST64, HESAIxt32, UNILIDAR
+};
+enum TIME_UNIT {
+    SEC = 0, MS = 1, US = 2, NS = 3
+};
+namespace velodyne_ros {
+    struct EIGEN_ALIGN16 Point {
+        PCL_ADD_POINT4D;
+        float intensity;
+        float time;
+        uint16_t ring;
+
+        EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    };
+}  // namespace velodyne_ros
+POINT_CLOUD_REGISTER_POINT_STRUCT(velodyne_ros::Point,
+                                  (float, x, x)
+                                          (float, y, y)
+                                          (float, z, z)
+                                          (float, intensity, intensity)
+                                          (float, time, time)
+                                          (std::uint16_t, ring, ring)
+)
+
+/**
+ * @brief Unilidar Point Type
+ */
+namespace unilidar_ros {
+    struct EIGEN_ALIGN16 Point {
+        PCL_ADD_POINT4D
+        PCL_ADD_INTENSITY
+        std::uint16_t ring;
+        float time;
+
+        EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    };
+}  // namespace unilidar_ros
+POINT_CLOUD_REGISTER_POINT_STRUCT(unilidar_ros::Point,
+                                    (float, x, x)
+                                    (float, y, y)
+                                    (float, z, z)
+                                    (float, intensity, intensity)
+                                    (std::uint16_t, ring, ring)
+                                    (float, time, time)
+                                    )
+
+namespace hesai_ros {
+    struct EIGEN_ALIGN16 Point {
+        PCL_ADD_POINT4D;
+        float intensity;
+        double timestamp;
+        uint16_t ring;
+
+        EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    };
+}  // namespace velodyne_ros
+POINT_CLOUD_REGISTER_POINT_STRUCT(hesai_ros::Point,
+                                  (float, x, x)
+                                          (float, y, y)
+                                          (float, z, z)
+                                          (float, intensity, intensity)
+                                          (double, timestamp, timestamp)
+                                          (std::uint16_t, ring, ring)
+)
+
+namespace ouster_ros {
+    struct EIGEN_ALIGN16 Point {
+        PCL_ADD_POINT4D;
+        float intensity;
+        uint32_t t;
+        uint16_t reflectivity;
+        uint8_t ring;
+        uint16_t ambient;
+        uint32_t range;
+
+        EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    };
+}  // namespace ouster_ros
+
+// ─── LOCAL PATCH P1
+// 上游 dfloreaa/point_lio_ros2 没有 livox 分支:switch(lidar_type) 里只有
+// OUST64 / VELO16 / HESAIxt32 / UNILIDAR,avia_handler 整段被注释。
+// 下面这条注释是本地补的 MID-360 支持。驱动已从 livox_ros_driver2 换成
+// Yancey2023/mid360_driver@4adf8df:它发布 /livox/lidar =
+// sensor_msgs/PointCloud2,字段为 x,y,z,intensity(float32) +
+// timestamp(float64,绝对 Unix 秒),不再有 tag/line,也不再是 ns。
+// 因此这里不再注册 livox_ros::Point PCL 结构 —— livox_handler 直接用
+// PointCloud2ConstIterator 按字段名读取,见 preprocess.cpp。
+// 同步上游后请确认此块仍在,否则会静默收不到点云。
+
+// clang-format off
+POINT_CLOUD_REGISTER_POINT_STRUCT(ouster_ros::Point,
+                                  (float, x, x)
+                                          (float, y, y)
+                                          (float, z, z)
+                                          (float, intensity, intensity)
+                                          // use std::uint32_t to avoid conflicting with pcl::uint32_t
+                                          (std::uint32_t, t, t)
+                                          (std::uint16_t, reflectivity, reflectivity)
+                                          (std::uint8_t, ring, ring)
+                                          (std::uint16_t, ambient, ambient)
+                                          (std::uint32_t, range, range)
+)
+
+class Preprocess {
+public:
+
+    Preprocess();
+
+    ~Preprocess();
+
+    void process(const sensor_msgs::msg::PointCloud2::SharedPtr &msg, PointCloudXYZI::Ptr &pcl_out);
+
+    void set(bool feat_en, int lid_type, double bld, int pfilt_num);
+
+    PointCloudXYZI pl_full, pl_corn, pl_surf;
+    PointCloudXYZI pl_buff[128]; //maximum 128 line lidar
+    float time_unit_scale;
+    int lidar_type, point_filter_num, N_SCANS, SCAN_RATE, time_unit;
+    double blind;
+    bool given_offset_time;
+
+private:
+
+    // LOCAL PATCH P1:实现见 preprocess.cpp
+    // 新驱动 /livox/lidar 布局:x,y,z,intensity(float32) + timestamp(float64 秒)
+    void livox_handler(const sensor_msgs::msg::PointCloud2::SharedPtr &msg);
+
+    void oust64_handler(const sensor_msgs::msg::PointCloud2::SharedPtr &msg);
+
+    void velodyne_handler(const sensor_msgs::msg::PointCloud2::SharedPtr &msg);
+
+    void unilidar_handler(const sensor_msgs::msg::PointCloud2::SharedPtr &msg);
+
+    void hesai_handler(const sensor_msgs::msg::PointCloud2::SharedPtr &msg);
+
+    int group_size;
+    double disA, disB, inf_bound;
+    double limit_maxmid, limit_midmin, limit_maxmin;
+    double p2l_ratio;
+    double jump_up_limit, jump_down_limit;
+    double cos160;
+    double edgea, edgeb;
+    double smallp_intersect, smallp_ratio;
+    double vx, vy, vz;
+};

@@ -1,0 +1,69 @@
+/**:
+  ros__parameters:
+    topics.cost: /occupancy_map_2d/map
+    topics.esdf: /esdf/global/distance
+    topics.esdf_meta: /esdf/global/meta
+    topics.robot_profile: /robot_profile
+    topics.goal: /goal_pose
+    topics.path: /planner/path
+
+    frames.world: map
+    frames.robot: base_footprint
+    frames.tf_timeout_ms: 100
+
+    # 全局搜索 = nav2_theta_star_planner 的 Theta* 核心（不再自带 octile A*）。
+    # 只在 start/goal 外扩 region_margin 的子窗口上建 costmap，窗口外视为不可达，
+    # 内存/耗时与地图全图大小无关。
+    search.angle_search: true
+    # 提高 Theta* 的障碍代价权重，让全局路径优先走向净空较大的区域。
+    search.cost_weight: 2.0
+    # 展开节点上限；超时/超限通过 Theta* 的 cancel_checker 中止（抛 PlannerCancelled，
+    # 被捕获后 success=false，超时置 timed_out=true）。
+    search.max_expansions: 300000
+    # 兼容键：搜索阶段不再按此采样，路径加密/校验用 collision.sample_step。
+    search.sample_step: 0.05
+    search.time_budget_ms: 500.0
+    # 子窗口半宽（m）：start/goal 外扩范围，窗口越大越可能绕远路。
+    search.region_margin: 15.0
+    search.goal_tolerance: 0.50
+
+    # 不再做“全图二值膨胀”（旧实现每次规划扫描 6000x6000=36M 格并置 blocked）。
+    # 搜索窗口内的代价 = ESDF 距离映射为 nav2 cost。首轮用内切半径作为致命区边界；
+    # 如果最终机身轮廓检查未通过，重试改用外接半径并额外膨胀 1 格，避免 Theta* 擦角。
+    # lethal_radius .. inflation_radius -> 252..1 线性衰减（可通行但被罚）；更远处为 0。
+    # 扩大软代价范围，让搜索更早远离墙边。
+    # 0.80 -> 1.20: 零代价区收窄到“离墙 >= 1.2 m”才不罚,直道上等价长度的路径里
+    # 中线代价最低,原始路径本身就会往中间靠(平滑器的回中负担随之变小)。
+    collision.min_clearance: 0.10
+    collision.inflation_radius: 1.20
+    collision.sample_step: 0.05
+    collision.allow_unknown: true
+    collision.min_goal_distance: 0.20
+
+    # ── 路径优化：Ceres 最小二乘（数据项/二阶差分平滑项/ESDF 障碍项）
+    # 权重语义：残差 sqrt(w_*)，等价于最小化 w_data*数据 + w_smooth*平滑 + w_obstacle*障碍。
+    smoother.enabled: true
+    smoother.iterations: 600
+    smoother.tolerance: 0.0005
+    smoother.w_data: 0.25
+    smoother.w_smooth: 0.50
+    smoother.w_obstacle: 1.50
+    # alpha/max_step 为兼容键：在批量最小二乘里只影响旧版逐步迭代的步长，
+    # 不影响最优解（三项权重同比例缩放不改变解）。
+    smoother.alpha: 0.60
+    smoother.max_step: 0.05
+    # 障碍项目标排斥距离 = min_clearance + obstacle_margin = 2.05 m。
+    # 语义提醒：障碍项是单边铰链 sqrt(w)*max(0, target - d), d >= target 时梯度为 0。
+    # 所以 target 同时是“回中目标”:
+    #   target <= 半路宽 -> 只保证余量,路径可以贴边(旧行为 0.41 m 就是这样);
+    #   target >  半路宽 -> 每个点都被推向 ESDF 局部最大处(中轴),即走中间。
+    # 2.0 m 对应约 4 m 宽的路;路更宽按 target = 路宽/2 + 0.05 往上给。
+    smoother.min_clearance: 2.00
+    smoother.obstacle_margin: 0.05
+    # 平滑后的验收线:逐段 footprint 校验不通过、或偏移超限就回退原始路径。
+    # 回中会把路径横向推 (target - 原始余量),轻易超过 0.30 m;门限太小会让
+    # 平滑结果被整体丢弃、回退到贴边的原始路径。须 >= 预期横向位移。
+    smoother.max_deviation: 2.00  # 覆盖最差情况:原始余量 0.2 m -> 目标 2.05 m 的 1.85 m 横移
+    smoother.time_budget_ms: 100.0
+    smoother.refinement: 1
+    smoother.field_max_distance: 5.0

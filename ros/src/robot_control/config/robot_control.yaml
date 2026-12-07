@@ -1,0 +1,45 @@
+/**:
+  ros__parameters:
+    # 接口：路径/局部轨迹进，底盘指令出。全部可配，换底盘只改这里。
+    topics.path: /planner/path
+    topics.trajectory: /planner/local_trajectory
+    topics.cmd_vel: /cmd_vel
+    topics.ackermann: /ackermann_cmd
+
+    frames.world: map
+    frames.robot: base_footprint
+    frames.tf_timeout_ms: 100
+
+    # trajectory: 跟局部规划器的轨迹；轨迹失效默认停车(不再盲跟全局路径)
+    # path: 只用全局路径做纯跟踪(调试/降级用)
+    control.source: trajectory
+    # 局部轨迹失效时是否回退纯跟踪全局路径。默认 false:局部规划器已判不可行时
+    # 继续跟全局路径会把车顶进障碍物(实测顶墙)。调试时再打开。
+    control.allow_path_fallback: false
+    control.resample_step: 0.05
+    control.goal_tolerance: 0.20
+
+    runtime.period_ms: 50
+    runtime.trajectory_timeout: 0.50
+    runtime.publish_markers: true
+
+    # differential / ackermann / omnidirectional
+    chassis.type: differential
+    chassis.wheelbase: 0.50
+    chassis.track_width: 0.40
+    chassis.max_steering: 0.60
+
+    limits.max_linear_velocity: 0.80
+    limits.max_angular_velocity: 1.20
+    limits.max_linear_acceleration: 0.80
+    limits.max_angular_acceleration: 2.00
+
+    pure_pursuit.desired_linear: 0.60
+    pure_pursuit.lookahead_time: 1.10
+    pure_pursuit.min_lookahead: 0.35
+    pure_pursuit.max_lookahead: 1.10
+    pure_pursuit.min_radius: 0.35
+    pure_pursuit.approach_distance: 0.70
+    pure_pursuit.min_approach_speed: 0.06
+    pure_pursuit.rotate_angle: 1.20
+    pure_pursuit.rotate_angular: 0.90

@@ -1,0 +1,9 @@
+# M20-only path clearance tuning. The exact physical outline is supplied by
+# the M20 profile; retain a small 3 cm geometric margin and use a modest soft cost band.
+/**:
+  ros__parameters:
+    collision.min_clearance: 0.03
+    collision.inflation_radius: 0.80
+    smoother.min_clearance: 0.60
+    smoother.obstacle_margin: 0.05
+    smoother.max_deviation: 0.50

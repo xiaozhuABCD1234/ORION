@@ -1,0 +1,28 @@
+# Native DrDDS backend for the M20: drives /NAV_CMD directly instead of the vendor
+# sdk_deploy (/rl_deploy/*) process.
+#
+# /NAV_CMD accepts velocities in navigation mode. The limits below are the standard
+# stair gait (0x1003) envelope in the official M20 control docs for firmware >= V1.1.7.
+# https://developer.deeprobotics.cn/docs/m20/interfaces/control/state/
+m20_native_bridge:
+  ros__parameters:
+    topics.command: /m20/cmd_vel
+    topics.state_command: /m20/command_state
+    topics.nav_cmd: /NAV_CMD
+    topics.motion_state: /MOTION_STATE
+    topics.hes_status: /HES_STATUS
+    topics.motion_info: /MOTION_INFO
+    topics.estop: /estop
+    topics.enabled: /m20/enabled
+    topics.estop_active: /m20/estop_active
+    services.enable: /m20/enable
+
+    limits.max_forward: 2.0       # m/s
+    limits.max_reverse: 2.0       # m/s
+    limits.max_side: 1.0          # m/s
+    limits.max_yaw: 2.0           # rad/s
+    limits.command_timeout: 0.25   # s; stale input is replaced with zero
+
+    runtime.publish_period_ms: 50      # 20 Hz, matches the vendor recommendation (>=10 Hz)
+    runtime.motion_info_timeout: 1.5   # s; /MOTION_INFO silence stops the robot
+    runtime.state_repeat_count: 5      # repeat /MOTION_STATE commands for lossy startup

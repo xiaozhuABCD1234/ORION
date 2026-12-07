@@ -1,0 +1,94 @@
+common --experimental_convenience_symlinks=ignore
+# ===========================================================================
+# ORION Bazel configuration
+#
+# One workspace, two target platforms:
+#   --config=x86    Ubuntu 24.04 x86_64 (dev machine / NUC)
+#   --config=arm64  Ubuntu 24.04 aarch64 (RK3588 / Orin NX, cross from x86)
+#   --config=arm64_native  same target, built on an aarch64 host
+#
+# A single Bazel invocation maps to exactly one sysroot. Do not mix x86 and
+# arm64 in one invocation; CI uses one job/output base per architecture.
+# ===========================================================================
+
+# --- C++ -------------------------------------------------------------------
+# gnu++17 globally; packages that need C++20 (mid360_driver) override with a
+# rule-level copts = ["-std=gnu++20"].
+build --cxxopt=-std=gnu++17
+
+# Keep warnings useful but do not fail on third-party headers.
+build --copt=-Wall
+build --copt=-Wextra
+build --copt=-Wno-unused-parameter
+
+# --- Platforms -------------------------------------------------------------
+build:x86 --platforms=//bazel/platforms:linux_x86_64
+build:x86 --copt=-isystem/usr/include/eigen3
+build:x86 --copt=-isystem/usr/include/opencv4
+build:x86 --copt=-isystem/usr/include/pcl-1.14
+build:x86 --copt=-isystem/usr/include/vtk-9.1
+
+build:arm64 --platforms=//bazel/platforms:linux_arm64
+build:arm64 --repo_env=ORION_SYSROOT=/opt/orion/sysroot/arm64
+build:arm64 --extra_toolchains=@orion_clang_cross_aarch64//:cc_toolchain
+build:arm64 --copt=-march=armv8.2-a
+build:arm64 --cxxopt=-march=armv8.2-a
+# The sysroot and cross toolchain live outside the workspace (plan §3.3), so
+# C++ actions cannot use the hermetic sandbox: it would hide /opt/orion/sysroot.
+# Genrules stay sandboxed; only compile/link run locally for arm64.
+build:arm64 --strategy=CppCompile=local
+build:arm64 --strategy=CppLink=local
+
+build:arm64_native --platforms=//bazel/platforms:linux_arm64
+build:arm64_native --extra_toolchains=@orion_clang_native_aarch64//:cc_toolchain
+
+# --- Build modes -----------------------------------------------------------
+# Deploy builds keep assert()/eigen_assert live: -UNDEBUG lands after the
+# toolchain's -DNDEBUG (last one wins).
+build:board_opt --compilation_mode=opt
+build:board_opt --copt=-UNDEBUG
+
+# --- Board profiles --------------------------------------------------------
+# Only selects data / optional targets; never changes the platform.
+build:rk3588 --config=arm64 --define=orion_board=rk3588
+build:orin   --config=arm64 --define=orion_board=orin
+build:nuc    --config=x86   --define=orion_board=nuc
+
+run:rk3588   --define=orion_board=rk3588
+run:orin     --define=orion_board=orin
+run:nuc      --define=orion_board=nuc
+
+# --- Tests -----------------------------------------------------------------
+test --test_output=errors
+
+# Unit tests are the PR gate; extended tests are slow (bag replay, sim).
+test:unit --build_tests_only
+test:unit --keep_going
+test:unit --build_tag_filters=orion_unit_test,-orion_extended_test
+test:unit --test_tag_filters=orion_unit_test,-orion_extended_test
+
+test:extended --build_tests_only
+test:extended --keep_going
+test:extended --build_tag_filters=orion_extended_test
+test:extended --test_tag_filters=orion_extended_test
+
+# --- ROS 2 Jazzy runtime ---------------------------------------------------
+# Actions that invoke ROS tooling (rosidl generate) need the host ROS prefix.
+build:ros2 --action_env=LD_LIBRARY_PATH=/opt/ros/jazzy/lib
+build:ros2 --action_env=AMENT_PREFIX_PATH=/opt/ros/jazzy
+build:ros2 --action_env=PYTHONPATH=/opt/ros/jazzy/lib/python3.12/site-packages:/opt/ros/jazzy/local/lib/python3.12/dist-packages
+test:ros2 --test_env=LD_LIBRARY_PATH=/opt/ros/jazzy/lib
+test:ros2 --test_env=AMENT_PREFIX_PATH=/opt/ros/jazzy
+
+run --run_env=LD_LIBRARY_PATH=/opt/ros/jazzy/lib:${LD_LIBRARY_PATH}
+run --run_env=AMENT_PREFIX_PATH=/opt/ros/jazzy:${AMENT_PREFIX_PATH}
+run --run_env=PYTHONPATH=/opt/ros/jazzy/lib/python3.12/site-packages:/opt/ros/jazzy/local/lib/python3.12/dist-packages:${PYTHONPATH}
+
+# Keep the host ROS prefix on the action environment for all builds. Without
+# it, genrules that source /opt/ros/jazzy/setup.bash still work, but native
+# links to bare -lrclcpp style deps only resolve through @ros_jazzy linkopts.
+build --action_env=LD_LIBRARY_PATH=/opt/ros/jazzy/lib
+
+# --- Local overrides -------------------------------------------------------
+try-import %workspace%/.bazelrc.user.local
+try-import %workspace%/.bazelrc.user

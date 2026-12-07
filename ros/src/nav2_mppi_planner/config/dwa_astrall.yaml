@@ -1,0 +1,18 @@
+# Hypertron-SW01 DWA profile.
+local_planner_nav2:
+  ros__parameters:
+    dwa.vx_min: 0.0
+    dwa.vx_max: 1.0
+    dwa.wz_max: 0.40
+    dwa.accel_x: 1.50
+    dwa.accel_wz: 0.80
+    dwa.sim_time: 2.0
+    dwa.sim_granularity: 0.10
+    dwa.vx_samples: 5
+    dwa.wz_samples: 11
+    dwa.speed_weight: 2.0
+    recovery.enabled: true
+    recovery.retry_stalled_tracking: true
+    recovery.stall_timeout: 3.0
+    recovery.chassis_enabled_topic: /astrall/enabled
+    recovery.estop_active_topic: /astrall/estop_active

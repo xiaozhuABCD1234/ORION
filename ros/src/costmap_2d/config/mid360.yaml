@@ -1,0 +1,66 @@
+/**:
+  ros__parameters:
+    world_frame: map
+    ground_topic: /ground_segmentation/ground
+    nonground_topic: /ground_segmentation/nonground
+    # 供 RViz 显示/规划用的代价图(含膨胀层)
+    map_topic: /costmap_2d/grid
+    # 供 ESDF / 碰撞查询用的二值障碍图(不做膨胀)
+    obstacle_topic: /costmap_2d/obstacle_grid
+
+    runtime.stamp_tolerance: 0.05
+    runtime.publish_period_ms: 100
+    runtime.decay_period_ms: 200
+    runtime.tf_timeout_ms: 100
+
+    window.resolution: 0.05
+    window.width: 10.0
+    window.height: 10.0
+    window.recenter_distance: 0.6
+    window.max_range: 8.0
+
+    # 地面用平面 z = a + gx*(x-x0) + gy*(y-y0) 拟合(而不是单一 ground_z),
+    # 否则地图系残留的 ~1° 倾斜会让地面点漏进障碍带,代价地图里到处是假障碍。
+    # 室内一楼 <-> 小区室外有坡道/路缘高差时,4 m 半径内其实不是单一平面,
+    # 拟合出的“折中平面”会在坡顶/坡底横出一道假障碍带,所以半径收到 2.5 m、
+    # 平滑系数提到 0.45,让基准面更快跟住脚下坡度。
+    z.ground_relative: true
+    z.ground_radius: 2.5
+    # 覆盖雷达下方的路面，启动时限制传感器上方的候选高度。
+    z.ground_fit_band: 1.20
+    z.ground_max_slope: 0.30
+    z.ground_smoothing: 0.45
+    z.ground_max_step: 0.25
+    z.clear_min: -0.30
+    # 与 obstacle_max 对齐:高于机器人净空(含机身/背包/雷达)的树枝、灌木冠
+    # 不参与清障射线,避免把射线抬到半空、窗口内一片未知。
+    z.clear_max: 0.85
+    # 保留较低的路缘立面。坡道和粗糙路面仍由地面分割与地面平面区分。
+    z.obstacle_min: 0.07
+    # Astrall 轮足狗机身(含背包/雷达)约 0.64 m。原 1.50 m 会把小区路边探出路面的
+    # 灌木冠、低垂树枝全部垂直投影成致命障碍,把可通行的步道压窄甚至封死。
+    z.obstacle_max: 0.85
+    # 近距离单格点数门槛:室外草尖/落叶/飞虫/点云抖动在单个 0.05 m 格里往往只落
+    # 1 个点,不该和真障碍(墙面/灌木)一样触发占据。仅对 obstacle_near_range 以内的
+    # 格生效；2 m 外保留稀疏回波，以免过早丢掉灌木边缘和路肩。
+    z.obstacle_near_range: 2.0
+    # 提高近距稀疏回波门槛，抑制飞点/反光造成的单格假障碍；2 m 外仍接受稀疏回波。
+    z.obstacle_min_points_near: 3
+
+    fuse.occupied_log_odds: 1.05
+    fuse.free_log_odds: -0.12
+    fuse.min_log_odds: -3.0
+    fuse.max_log_odds: 3.5
+    # 同一格每帧最多接受一次穿透清障。本帧命中的障碍仍保留。
+    fuse.free_ray_occupied_delta: 0.25
+    # 假障碍失去回波后较快淡出，避免局部代价图长期保留历史鬼影。
+    fuse.blind_hold_sec: 0.50
+    fuse.occupied_decay: 0.30
+    fuse.free_decay: 0.02
+    # 3 -> 4:滤掉小于 4 格(约 0.01 m²)的近地孤立斑点，同时保留成片障碍。
+    fuse.min_component_cells: 4
+    fuse.raycast_dedupe_deg: 0.5
+
+    # 局部代价地图膨胀层:0 = 关闭; 只影响 /costmap_2d/grid 的显示与规划,
+    # /costmap_2d/obstacle_grid 始终是未膨胀的二值障碍。
+    inflation.radius: 0.60

@@ -1,6 +1,6 @@
 # ============================================================
-#  子项目：nav-ws 与 web 各自是独立 Git 仓库，以 submodule 形式纳入
-#  主仓库只记录 gitlink；业务提交仍在各子仓库内完成
+#  核心（ros/、modules/、platform/）直接在主仓库提交；
+#  clients/web 是独立仓库，以 submodule 形式纳入。
 #  详见 CONTRIBUTING.md
 # ============================================================
 
@@ -28,7 +28,11 @@
 build/
 install/
 log/
+bags/
+PCD/
+.colcon_tmp/
 dist/
+.sysroot/
 node_modules/
 .nuxt/
 .output/
@@ -52,3 +56,9 @@ Thumbs.db
 .agents/
 .venv/
 .env
+
+# ============================================================
+#  Bazel
+# ============================================================
+bazel-*
+.bazelrc.user*

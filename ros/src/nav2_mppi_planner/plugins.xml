@@ -1,0 +1,11 @@
+<class_libraries>
+  <library path="nav2_mppi_planner_esdf_layer">
+    <class type="nav2_mppi_planner::EsdfLayer" base_class_type="nav2_costmap_2d::Layer">
+      <description>
+        Projects a binary obstacle grid or a local ESDF into the layered costmap as lethal
+        obstacles, letting the standard Nav2 InflationLayer
+        inflate the result. Used by the local differential-drive controller.
+      </description>
+    </class>
+  </library>
+</class_libraries>

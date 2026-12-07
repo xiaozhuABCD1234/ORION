@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://www.ros.org/schema/package_format3.xsd" schemata="http://download.ros.org/schema/package_format3.xsd"?>
+<package format="3">
+  <name>astrall_hardware</name>
+  <version>0.1.0</version>
+  <description>
+    璇玑 Astrall（Hypertron 轮足四足机器狗）底盘驱动：机体系速度仲裁（导航/遥控/急停）
+    + 厂商 SDK 速度桥。SDK 只提供 AstrallMove(vx, vy, vyaw)，没有轮关节/轮式运动学。
+  </description>
+  <maintainer email="xiaozhuABCD1234@163.com">xiaozhu</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

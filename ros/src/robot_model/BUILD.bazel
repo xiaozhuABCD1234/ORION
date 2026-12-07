@@ -1,0 +1,66 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary", "ros2_cc_test")
+load("//bazel/macros:rosidl.bzl", "ros2_interface_library", "rosidl_system_typesupport_linkopts")
+
+package(default_visibility = ["//visibility:public"])
+
+ros2_interface_library(
+    name = "robot_model",
+    package_name = "robot_model",
+    linkopts = rosidl_system_typesupport_linkopts([
+        "builtin_interfaces",
+        "geometry_msgs",
+        "std_msgs",
+    ]),
+    msgs = glob(["msg/*.msg"]),
+    deps = [
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)
+
+ros2_cc_test(
+    name = "test_robot_model_interfaces",
+    src = "test/bazel/test_robot_model_interfaces.cpp",
+    deps = [":robot_model_cc"],
+)
+
+# Pure C++ geometry/limits used by the planner modules. Kept separate from the
+# ROS node so modules can depend on it without pulling rclcpp.
+orion_cc_library(
+    name = "robot_model_core",
+    srcs = [
+        "src/footprint.cpp",
+        "src/limits.cpp",
+    ],
+    hdrs = glob(["include/robot_model/*.hpp"]),
+    deps = ["@orion_native//:boost"],
+)
+
+orion_cc_test(
+    name = "test_robot_model_core",
+    src = [
+        "test/test_footprint.cpp",
+        "test/test_limits.cpp",
+    ],
+    deps = [":robot_model_core"],
+)
+
+ros2_cc_binary(
+    name = "robot_model_node",
+    srcs = ["src/robot_model_node.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+        "urdf/**",
+    ]),
+    deps = [
+        ":robot_model_cc",
+        ":robot_model_core",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:tf2",
+        "@ros_jazzy//:tf2_geometry_msgs",
+        "@ros_jazzy//:tf2_ros",
+    ],
+)

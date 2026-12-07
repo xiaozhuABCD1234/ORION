@@ -1,0 +1,23 @@
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary", "ros2_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+# M0 smoke target: proves the x86_64 and aarch64 toolchains can compile and
+# link an rclcpp node against the system ROS 2 Jazzy bridge.
+ros2_cc_binary(
+    name = "rclcpp_smoke",
+    srcs = ["rclcpp_smoke.cpp"],
+    deps = [
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)
+
+# Runtime smoke test. It initializes rclcpp and creates a publisher, so it
+# also checks that the Jazzy typesupport libraries resolve at run time.
+ros2_cc_test(
+    name = "rclcpp_smoke_test",
+    src = "rclcpp_smoke_test.cpp",
+    deps = [
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)

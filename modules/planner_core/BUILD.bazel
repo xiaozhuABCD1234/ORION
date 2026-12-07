@@ -1,0 +1,54 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "planner_core",
+    srcs = [
+        "src/distance_field.cpp",
+        "src/footprint_checker.cpp",
+        "src/path_check.cpp",
+        "src/search.cpp",
+        "src/smoother.cpp",
+    ],
+    hdrs = glob(["include/planner_core/*.hpp"]),
+    deps = [
+        "//modules/esdf_core",
+        "//modules/geometry",
+        "//ros/src/robot_model:robot_model_core",
+        "@orion_native//:ceres",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav2_theta_star_planner",
+        "@ros_jazzy//:rclcpp",
+    ],
+)
+
+orion_cc_test(
+    name = "test_search",
+    src = "test/test_search.cpp",
+    deps = [":planner_core"],
+)
+
+orion_cc_test(
+    name = "test_footprint_checker",
+    src = "test/test_footprint_checker.cpp",
+    deps = [":planner_core"],
+)
+
+orion_cc_test(
+    name = "test_distance_field",
+    src = "test/test_distance_field.cpp",
+    deps = [":planner_core"],
+)
+
+orion_cc_test(
+    name = "test_smoother",
+    src = "test/test_smoother.cpp",
+    deps = [":planner_core"],
+)
+
+orion_cc_test(
+    name = "test_path_check",
+    src = "test/test_path_check.cpp",
+    deps = [":planner_core"],
+)

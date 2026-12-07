@@ -1,0 +1,23 @@
+# Colcon artifacts at the workspace root.
+build
+install
+log
+bags
+PCD
+.colcon_tmp
+
+# Node dependency trees are owned by the client, not by Bazel.
+clients/web/node_modules
+clients/web/console/node_modules
+clients/web/hik-ptu-web-sdk/node_modules
+clients/web/console/.nuxt
+clients/web/console/.output
+clients/web/hik-ptu-web-sdk/dist
+clients/web/.data
+
+# Local sysroot / cache directories.
+.sysroot
+.bazel_cache
+bazel-out
+bazel-bin
+bazel-testlogs

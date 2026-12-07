@@ -1,0 +1,35 @@
+/**:
+  ros__parameters:
+    world_frame: map
+    ground_topic: /ground_segmentation/ground
+    nonground_topic: /ground_segmentation/nonground
+    map_topic: /occupancy_map_2d/map
+    runtime.stamp_tolerance: 0.05
+    runtime.publish_period_ms: 2000
+    runtime.tf_timeout_ms: 100
+    grid.resolution: 0.10
+    grid.width: 150.0
+    grid.height: 150.0
+    grid.origin_x: -75.0
+    grid.origin_y: -75.0
+    grid.max_range: 20.0
+    # 这里相对点云坐标原点量高度。放低下限以接收平台下方的路缘非地面点。
+    grid.obstacle_min_height: -0.80
+    grid.obstacle_max_height: 1.0
+    grid.occupied_log_odds: 0.85
+    grid.free_log_odds: -0.12
+    grid.min_log_odds: -5.0
+    grid.max_log_odds: 5.0
+    grid.occupied_probability: 0.65
+    grid.ray_block_probability: 0.90
+    # 至少三次命中且跨过确认时长才累计占据；候选格连续三帧被清障才取消。
+    # 每帧经过候选格的多条空闲射线只计一次。
+    grid.occupied_confirm_sec: 0.2
+    grid.occupied_confirm_max_gap_sec: 0.5
+    grid.occupied_confirm_min_hits: 3
+    grid.occupied_confirm_clear_frames: 3
+    # 稀疏灌木回波之间允许更长的间隔，穿透射线仍可消除持续未命中的障碍。
+    grid.free_ray_occupied_delta: 0.18
+    grid.occupied_patience_frames: 9
+    grid.min_component_cells: 2
+    grid.raycast_dedupe_deg: 0.5

@@ -1,0 +1,40 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+# Headers only: the arbiter/limits are header-only and unit tested directly.
+orion_cc_library(
+    name = "astrall_hardware_headers",
+    hdrs = glob(["include/astrall_hardware/*.hpp"]),
+)
+
+ros2_cc_binary(
+    name = "astrall_cmd_vel_mux",
+    srcs = ["src/astrall_cmd_vel_mux.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        ":astrall_hardware_headers",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)
+
+orion_cc_test(
+    name = "test_cmd_vel_arbiter",
+    src = "test/test_cmd_vel_arbiter.cpp",
+    deps = [":astrall_hardware_headers"],
+)
+
+orion_cc_test(
+    name = "test_twist_limits",
+    src = "test/test_twist_limits.cpp",
+    deps = [":astrall_hardware_headers"],
+)
+
+# The vendor SDK bridge is opt-in in CMake (ASTRALL_SDK_ZIP); Bazel adds it
+# when the board profile supplies the SDK. There is intentionally no fake
+# astrall_bridge target.

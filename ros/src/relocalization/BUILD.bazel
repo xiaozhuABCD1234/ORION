@@ -1,0 +1,46 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "relocalization_core",
+    srcs = [
+        "src/relocator.cpp",
+        "src/voxel_index.cpp",
+    ],
+    hdrs = glob(["include/relocalization/*.hpp"]),
+    deps = [
+        "@orion_native//:eigen",
+        "@orion_native//:pcl",
+        "@orion_native//:small_gicp",
+    ],
+)
+
+ros2_cc_binary(
+    name = "relocalization_node",
+    srcs = ["src/relocalization_node.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        ":relocalization_core",
+        "@orion_native//:eigen",
+        "@orion_native//:pcl",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:pcl_conversions",
+        "@ros_jazzy//:sensor_msgs_cc",
+        "@ros_jazzy//:std_srvs_cc",
+        "@ros_jazzy//:tf2",
+        "@ros_jazzy//:tf2_eigen",
+    ],
+)
+
+orion_cc_test(
+    name = "test_relocator",
+    size = "large",
+    src = "test/test_relocator.cpp",
+    deps = [":relocalization_core"],
+)

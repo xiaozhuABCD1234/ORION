@@ -1,0 +1,93 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "point_lio_backend_core",
+    srcs = [
+        "src/floor_filter.cpp",
+        "src/keyframe_manager.cpp",
+        "src/loop_detector.cpp",
+        "src/map_voxel.cpp",
+        "src/multiview_floor_filter.cpp",
+        "src/pcm.cpp",
+        "src/pose_graph.cpp",
+        "src/scan_context.cpp",
+        "src/wall_alignment.cpp",
+    ],
+    hdrs = glob(["include/point_lio_backend/*.hpp"]),
+    deps = [
+        "@orion_native//:eigen",
+        "@orion_native//:gtsam",
+        "@orion_native//:pcl",
+        "@orion_native//:small_gicp",
+    ],
+)
+
+ros2_cc_binary(
+    name = "point_lio_backend_node",
+    srcs = ["src/backend_node.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        ":point_lio_backend_core",
+        "@orion_native//:eigen",
+        "@orion_native//:gtsam",
+        "@orion_native//:pcl",
+        "@ros_jazzy//:diagnostic_msgs_cc",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:pcl_conversions",
+        "@ros_jazzy//:sensor_msgs_cc",
+        "@ros_jazzy//:std_srvs_cc",
+        "@ros_jazzy//:tf2",
+        "@ros_jazzy//:tf2_eigen",
+        "@ros_jazzy//:tf2_ros",
+        "@ros_jazzy//:visualization_msgs_cc",
+    ],
+)
+
+orion_cc_test(
+    name = "test_floor_filter",
+    src = "test/test_floor_filter.cpp",
+    deps = [":point_lio_backend_core"],
+)
+
+orion_cc_test(
+    name = "test_map_geometry",
+    src = "test/test_map_geometry.cpp",
+    deps = [":point_lio_backend_core"],
+)
+
+orion_cc_test(
+    name = "test_scan_context",
+    src = "test/test_scan_context.cpp",
+    deps = [":point_lio_backend_core"],
+)
+
+orion_cc_test(
+    name = "test_pose_graph",
+    src = "test/test_pose_graph.cpp",
+    deps = [":point_lio_backend_core"],
+)
+
+orion_cc_test(
+    name = "test_pcm",
+    src = "test/test_pcm.cpp",
+    deps = [":point_lio_backend_core"],
+)
+
+orion_cc_test(
+    name = "test_keyframe_manager",
+    src = "test/test_keyframe_manager.cpp",
+    deps = [":point_lio_backend_core"],
+)
+
+orion_cc_test(
+    name = "test_loop_detector",
+    src = "test/test_loop_detector.cpp",
+    deps = [":point_lio_backend_core"],
+)

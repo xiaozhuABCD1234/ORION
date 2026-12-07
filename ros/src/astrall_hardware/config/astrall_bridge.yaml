@@ -1,0 +1,21 @@
+# 璇玑 Astrall（Hypertron 轮足四足机器狗）SDK 速度桥参数。
+#
+# 重要：本包不再有轮关节/轮半径/轮距/安装角。Astrall 是轮足四足机器狗，SDK 只暴露
+# 机体系速度 AstrallMove(vx, vy, vyaw)，轮子由机身控制器负责。此处只配速度限幅、
+# 超时与话题。
+astrall_bridge:
+  ros__parameters:
+    topics.command: /astrall/cmd_vel        # 机体系 Twist（由 astrall_cmd_vel_mux 仲裁输出）
+    topics.estop: /estop
+    topics.enabled: /astrall/enabled
+    topics.estop_active: /astrall/estop_active
+    services.enable: /astrall/enable
+
+    # 平移按模长限幅（斜向/横移不失真）；SW01 全地形模式线速度上限 1 m/s。
+    # SDK 移动接口的 vx/vy/vyaw 入参范围为 +/-1（SI 单位）。
+    limits.max_linear: 1.0                  # [m/s]
+    limits.max_yaw: 1.0                     # [rad/s]
+    limits.command_timeout: 0.25            # [s] 超过该时间没有新速度指令则发零速
+
+    runtime.heartbeat_period_ms: 100        # SDK 心跳周期
+    runtime.sdk_init_timeout_ms: 3000       # 启动时 SDK 连接超时

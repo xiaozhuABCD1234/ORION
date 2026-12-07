@@ -1,0 +1,13 @@
+"""Third-party aliases shared by ORION BUILD files."""
+
+package(default_visibility = ["//visibility:public"])
+
+alias(
+    name = "gtest",
+    actual = "@googletest//:gtest",
+)
+
+alias(
+    name = "gtest_main",
+    actual = "@googletest//:gtest_main",
+)

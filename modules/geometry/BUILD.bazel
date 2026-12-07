@@ -1,0 +1,21 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "geometry",
+    srcs = ["src/path2d.cpp"],
+    hdrs = glob(["include/geometry/*.hpp"]),
+)
+
+orion_cc_test(
+    name = "test_cost_field",
+    src = "test/test_cost_field.cpp",
+    deps = [":geometry"],
+)
+
+orion_cc_test(
+    name = "test_geometry",
+    src = "test/test_geometry.cpp",
+    deps = [":geometry"],
+)

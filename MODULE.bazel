@@ -1,0 +1,84 @@
+"""ORION Bazel module: robot core workspace (ros, modules, platform)."""
+
+module(
+    name = "orion",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_python", version = "1.7.0")
+bazel_dep(name = "rules_pkg", version = "1.0.1")
+bazel_dep(name = "rules_shell", version = "0.6.1")
+bazel_dep(name = "googletest", version = "1.17.0.bcr.1")
+
+# ---------------------------------------------------------------------------
+# ROS 2 Jazzy bridge
+#
+# The system ROS installation is the source of truth (see docs/bazel-refactor-
+# plan.md §3.4). The repository rule links <root>/include, <root>/lib and
+# <root>/share into @ros_jazzy and generates per-package cc_library targets.
+#
+# ORION_SYSROOT selects the sysroot for cross builds:
+#   unset / "/"        -> /opt/ros/jazzy (native x86_64 or native aarch64)
+#   /opt/orion/sysroot/arm64 -> <sysroot>/opt/ros/jazzy
+# ---------------------------------------------------------------------------
+ros_jazzy_repository = use_repo_rule(
+    "//third_party/ros:jazzy_repo.bzl",
+    "ros_jazzy_repository",
+)
+
+ros_jazzy_repository(
+    name = "ros_jazzy",
+    default_root = "/opt/ros/jazzy",
+)
+
+# ---------------------------------------------------------------------------
+# Native system libraries
+#
+# Mirrors the relevant include trees from the host (/usr/include) or the arm64
+# sysroot (ORION_SYSROOT/usr/include) and exposes one target per library.
+# ---------------------------------------------------------------------------
+orion_native_repository = use_repo_rule(
+    "//third_party/native:native_repo.bzl",
+    "orion_native_repository",
+)
+
+orion_native_repository(name = "orion_native")
+
+# ---------------------------------------------------------------------------
+# aarch64 C++ toolchains
+#
+# Both repository rules are always evaluated once (Bazel requires labels to
+# exist), but only the toolchain selected by --config=arm64 / arm64_native is
+# used. Without a sysroot (or a native aarch64 host) the rule emits stub
+# compilers, so x86_64 builds do not need any cross toolchain installed.
+# ---------------------------------------------------------------------------
+orion_clang_cross_aarch64_repository = use_repo_rule(
+    "//bazel/toolchains/orion_clang_cross_aarch64:repo.bzl",
+    "orion_clang_cross_aarch64_repository",
+)
+
+orion_clang_cross_aarch64_repository(
+    name = "orion_clang_cross_aarch64",
+)
+
+orion_clang_native_aarch64_repository = use_repo_rule(
+    "//bazel/toolchains/orion_clang_native_aarch64:repo.bzl",
+    "orion_clang_native_aarch64_repository",
+)
+
+orion_clang_native_aarch64_repository(
+    name = "orion_clang_native_aarch64",
+)
+
+# Python: rules_python is used for hermetic tooling targets (release helpers,
+# npm/node wrappers). ROS Python nodes run under the system Python 3.12 so
+# rclpy/rosidl site-packages keep working; see bazel/macros/ros2.bzl.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.12",
+    ignore_root_user_error = True,
+)
+use_repo(python, "python_3_12")

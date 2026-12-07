@@ -1,0 +1,56 @@
+# nav2_mppi_planner / embedded nav2_costmap_2d::Costmap2DROS parameters.
+#
+# The Costmap2DROS instance is created in-process as node "/local_costmap/local_costmap"
+# (name "local_costmap" under namespace "<parent namespace>/local_costmap"), so the section
+# below is what launch passes as a *second* params file to the local_planner_nav2 process.
+#
+# esdf_layer projects the selected obstacle grid or ESDF into lethal obstacles.
+# inflation_layer builds the costmap band used by Nav2's footprint collision checker.
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 20.0       # match the 20 Hz planner (rolling window is cheap here)
+      publish_frequency: 1.0       # publish the internal Nav2 costmap for RViz
+      global_frame: map            # must equal local_planner_nav2 frames.world
+      robot_base_frame: base_footprint
+      rolling_window: true
+      width: 10
+      height: 10
+      resolution: 0.05
+      track_unknown_space: false
+
+      # Default footprint is the warehouse_agv profile from robot_model/config/robot.yaml
+      # ([0.17,-0.22] ... [-0.33,-0.22]). It is replaced at runtime by /robot_profile.
+      # A non-empty footprint is REQUIRED because ObstaclesCritic.consider_footprint=true
+      # throws when the costmap only has a robot_radius.
+      footprint: "[[0.17, -0.22], [0.17, 0.22], [-0.33, 0.22], [-0.33, -0.22]]"
+      footprint_padding: 0.02
+      transform_tolerance: 0.5
+      initial_transform_timeout: 10.0
+      always_send_full_costmap: true
+
+      plugins: ["esdf_layer", "inflation_layer"]
+
+      esdf_layer:
+        plugin: "nav2_mppi_planner::EsdfLayer"
+        # 0.10 -> 0.03:这层只负责“把 ESDF 里的真实致命障磍格还原成 LETHAL”,
+        # 0.10 m 会把每个障碍物无差别加厚一圈(+左右共 20 cm),室内 0.9 m 门洞 /
+        # 室外灌木夹道会被这条虚拟厚度提前封住。安全距离交给下面的
+        # InflationLayer(势场排斥) + ObstaclesCritic 的 footprint 碰撞检测。
+        lethal_distance: 0.03
+        # "free"   : outside the ESDF crop -> free (legacy planner behaviour)
+        # "lethal" : outside the ESDF crop -> LETHAL_OBSTACLE (keeps robot inside sensing range)
+        # "unknown": outside the ESDF crop -> NO_INFORMATION (ObstaclesCritic treats it as a
+        #            collision because track_unknown_space is false)
+        outside_window_policy: "free"
+        esdf_timeout: 0.50            # maximum age of the source observation in either mode
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        # ObstaclesCritic(consider_footprint) 要求 inflation_radius >= 足迹外接圆半径,
+        # 否则势场预检会漏判。Astrall 狗足迹 1.10 m x 0.70 m -> 外接圆约 0.65 m
+        # (astrall.example.yaml 的 footprint_xy),原 0.45 m 不够。
+        # cost_scaling_factor 3.0 -> 3.5:势场衰减更快,膨胀半径变大但不会把窄路堵死。
+        inflation_radius: 0.65
+        cost_scaling_factor: 3.5
+        inflate_unknown: false

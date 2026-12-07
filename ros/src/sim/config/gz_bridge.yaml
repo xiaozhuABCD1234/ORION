@@ -1,0 +1,33 @@
+# ros_gz_bridge parameter_bridge 配置:替代原先自研的 sim_bridge 节点。
+#
+# 点云不再由桥接节点加工——mid360_pattern_system 插件已直接输出下游
+# Point-LIO 需要的布局:x,y,z,intensity(FLOAT32)+ timestamp(FLOAT64 绝对秒),
+# 且点已在 base_link(即导航栈的 body)坐标系下。
+# sim.launch.py maps the selected Gazebo world's clock onto ROS /clock.
+
+- ros_topic_name: /livox/lidar
+  gz_topic_name: /lidar
+  ros_type_name: sensor_msgs/msg/PointCloud2
+  gz_type_name: gz.msgs.PointCloudPacked
+  direction: GZ_TO_ROS
+  frame_id: body
+
+- ros_topic_name: /livox/imu
+  gz_topic_name: /imu
+  ros_type_name: sensor_msgs/msg/Imu
+  gz_type_name: gz.msgs.IMU
+  direction: GZ_TO_ROS
+  frame_id: body
+
+- ros_topic_name: /cmd_vel
+  gz_topic_name: /cmd_vel
+  ros_type_name: geometry_msgs/msg/Twist
+  gz_type_name: gz.msgs.Twist
+  direction: ROS_TO_GZ
+
+# Gazebo 差速底盘的里程计，为 MPPI 提供当前速度。
+- ros_topic_name: /odom
+  gz_topic_name: /odom
+  ros_type_name: nav_msgs/msg/Odometry
+  gz_type_name: gz.msgs.Odometry
+  direction: GZ_TO_ROS

@@ -1,0 +1,10 @@
+"""System native libraries (PCL, OpenCV, Eigen, GTSAM, ...).
+
+The repository rule mirrors the host/sysroot include trees into an external
+repository; see native_repo.bzl. Targets are used by the pure-algorithm
+modules under modules/.
+"""
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["native_repo.bzl"])

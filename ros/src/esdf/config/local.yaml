@@ -1,0 +1,19 @@
+/**:
+  ros__parameters:
+    # 用未膨胀的二值障碍图:膨胀层不能当实心障碍喂给距离场
+    source_topic: /costmap_2d/obstacle_grid
+    distance_topic: /esdf/local/distance
+    meta_topic: /esdf/local/meta
+    query_topic: /esdf/local/query
+    query_response_topic: /esdf/local/query_distance
+    points_topic: /esdf/local/points
+    publish_points: true
+    point_stride: 2
+    points_max: 20000
+    points_period_ms: 500
+    esdf.resolution: 0.05
+    esdf.max_distance: 3.0
+    esdf.occupied_threshold: 65
+    esdf.unknown_is_obstacle: false
+    esdf.downsample: 1
+    esdf.crop_to_known: true

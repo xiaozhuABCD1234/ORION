@@ -1,0 +1,74 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary", "ros2_cc_test")
+load("//bazel/macros:rosidl.bzl", "ros2_interface_library", "rosidl_system_typesupport_linkopts")
+
+package(default_visibility = ["//visibility:public"])
+
+ros2_interface_library(
+    name = "robot_control",
+    package_name = "robot_control",
+    linkopts = rosidl_system_typesupport_linkopts([
+        "builtin_interfaces",
+        "geometry_msgs",
+        "std_msgs",
+    ]),
+    msgs = glob(["msg/*.msg"]),
+    deps = [
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)
+
+ros2_cc_test(
+    name = "test_robot_control_interfaces",
+    src = "test/bazel/test_robot_control_interfaces.cpp",
+    deps = [":robot_control_cc"],
+)
+
+orion_cc_library(
+    name = "robot_control_core",
+    srcs = [
+        "src/chassis.cpp",
+        "src/path.cpp",
+        "src/pure_pursuit.cpp",
+    ],
+    hdrs = glob(["include/robot_control/*.hpp"]),
+)
+
+ros2_cc_binary(
+    name = "control_node",
+    srcs = ["src/control_node.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        ":robot_control_cc",
+        ":robot_control_core",
+        "@ros_jazzy//:ackermann_msgs_cc",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:tf2",
+        "@ros_jazzy//:tf2_ros",
+        "@ros_jazzy//:visualization_msgs_cc",
+    ],
+)
+
+orion_cc_test(
+    name = "test_chassis",
+    src = "test/test_chassis.cpp",
+    deps = [":robot_control_core"],
+)
+
+orion_cc_test(
+    name = "test_path",
+    src = "test/test_path.cpp",
+    deps = [":robot_control_core"],
+)
+
+orion_cc_test(
+    name = "test_pure_pursuit",
+    src = "test/test_pure_pursuit.cpp",
+    deps = [":robot_control_core"],
+)

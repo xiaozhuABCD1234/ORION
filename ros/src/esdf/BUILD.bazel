@@ -1,0 +1,21 @@
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+ros2_cc_binary(
+    name = "esdf_node",
+    srcs = ["src/esdf_node.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        "//modules/esdf_core",
+        "@orion_native//:pcl",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:pcl_conversions",
+        "@ros_jazzy//:sensor_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)

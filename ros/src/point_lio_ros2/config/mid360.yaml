@@ -1,0 +1,84 @@
+/**:
+    ros__parameters:
+        # LOCAL PATCH P2:上游为 aft_mapped;/cloud_registered_body 的 frame_id 硬编码为 body,须一致
+        odom_child_frame_id: "body"
+
+        common:
+            lid_topic: "/livox/lidar"
+            imu_topic: "/livox/imu"
+            con_frame: false # true: if you need to combine several LiDAR frames into one
+            con_frame_num: 1 # the number of frames combined
+            cut_frame: false # true: if you need to cut one LiDAR frame into several subframes
+            cut_frame_time_interval: 0.1 # should be integral fraction of 1 / LiDAR frequency
+            time_lag_imu_to_lidar: 0.0 # Time offset between LiDAR and IMU calibrated by other algorithms, e.g., LI-Init (find in Readme),
+            # the timestamp of IMU is transferred from the current timeline to LiDAR's timeline by subtracting this value
+
+        preprocess:
+            lidar_type: 1      # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR
+            scan_line: 4
+            # LOCAL PATCH P9:mid360_driver 的 timestamp 是绝对 Unix 秒,上游的 ns 会静默失去 deskew
+            timestamp_unit: 0   # the unit of time/t field in the PointCloud2 rostopic: 0-second, 1-milisecond, 2-microsecond, 3-nanosecond.
+            blind: 0.5
+
+        mapping:
+            imu_en: true
+            start_in_aggressive_motion: false # if true, a preknown gravity should be provided in following gravity_init
+            extrinsic_est_en: false # for aggressive motion, set this variable false
+            imu_time_inte: 0.005 # = 1 / frequency of IMU
+            satu_acc: 30.0 # the saturation value of IMU's acceleration. not related to the units
+            satu_gyro: 35.0 # the saturation value of IMU's angular velocity. not related to the units
+            # LOCAL PATCH P10:mid360_driver 发的 IMU 已是 m/s^2,上游的 1.0 会再放大 9.81 倍
+            acc_norm: 9.81 # 1.0 for g as unit, 9.81 for m/s^2 as unit of the IMU's acceleration
+            lidar_meas_cov: 0.01 # 0.001
+            acc_cov_output: 500.0
+            gyr_cov_output: 1000.0
+            b_acc_cov: 0.0001
+            b_gyr_cov: 0.0001
+            imu_meas_acc_cov: 0.01 #0.1 # 2
+            imu_meas_omg_cov: 0.01 #0.1 # 2
+            gyr_cov_input: 0.01 # for IMU as input model
+            acc_cov_input: 0.1 # for IMU as input model
+            plane_thr: 0.1 # 0.05, the threshold for plane criteria, the smaller, the flatter a plane
+            match_s: 81.0
+            fov_degree: 360.0
+            det_range: 100.0
+            gravity_align: true # true to align the z axis of world frame with the direction of gravity, and the gravity direction should be specified below
+            gravity: [ 0.0, 0.0, -9.810 ] # [0.0, 9.810, 0.0] # gravity to be aligned
+            gravity_init: [ 0.0, 0.0, -9.810 ] # [0.0, 9.810, 0.0] # # preknown gravity in the first IMU body frame, use when imu_en is false or start from a non-stationary state
+            extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
+            extrinsic_R: [ 1.0, 0.0, 0.0,
+                           0.0, 1.0, 0.0,
+                           0.0, 0.0, 1.0 ]
+
+        odometry:
+            publish_odometry_without_downsample: false
+
+        # 降采样(顶层参数)。LOCAL PATCH P2:上游 yaml 未写,取代码默认 0.5。
+        # filter_size_surf 决定 /cloud_registered 密度:0.5 约 900 点/帧,0.25 约 2~4 倍,CPU 上升一档。
+        # filter_size_map 为 ikd-Tree 地图体素尺寸。space_down_sample 置 false 则 filter_size_surf 失效。
+        filter_size_surf: 0.25
+        filter_size_map: 0.5
+
+        publish:
+            path_en: true                 # false: close the path output
+            scan_publish_en: true         # false: close all the point cloud output
+            scan_bodyframe_pub_en: true   # LOCAL PATCH P2:octomap 必须吃机体系点云,否则射线全从原点射出
+            # 点云发布的墙钟最小间隔(s)。0=不限制;1x 下 10 Hz 周期 100 ms,
+            # 取 90 ms 不会丢正常帧;4x 回放时把 40 Hz 压到 ~11 Hz,避免
+            # occupancy/costmap/filter 跟着回放倍速一起放大。
+            cloud_min_period: 0.09
+
+        buffer:
+            # 高倍回放背压:只保留最新 N 帧雷达;正在拼的那一帧不删。
+            max_lidar_queue: 2
+            # IMU 兜底上限;正常不会触发,触发时只删当前帧起点之前的 IMU。
+            max_imu_queue: 2000
+
+        pcd_save:
+            # 已关闭:退出时不再写 PCD/scans.pcd(未回环校正的原始点云)。
+            # 需要先验地图时用 point_lio_backend 的 PCD/backend_map.pcd(map 系,已校正);
+            # 临时需要原始点云可 `just slam pcd_save:=true` 覆盖 yaml。
+            # interval=-1 单文件内存增长约 0.5 MB/s,40 min 内安全;长测改 6000(10 min/文件)。
+            pcd_save_en: false
+            interval: -1                 # how many LiDAR frames saved in each pcd file;
+            # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.

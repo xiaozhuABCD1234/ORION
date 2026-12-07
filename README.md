@@ -2,37 +2,58 @@
 
 **Omni-Robot Interactive Online Navigation**
 
-ORION 是一个面向全向机器人（Omni-Robot）的交互式在线导航系统，提供实时建图、在线路径规划、人机交互控制与仿真验证能力。系统采用 Web 控制台 + 机器人端在线导航内核的架构，支持在真实机器人与仿真环境之间切换，并可自托管 Lichtblick 在浏览器查看 ROS 2 实时数据。
+ORION 是一个面向全向机器人的交互式在线导航系统：机器人端负责建图、定位、规划与控制，
+`nav_web` 暴露 REST/WebSocket，浏览器、Android 等客户端只依赖这层契约。
 
 > 状态：开发中
 
-## 仓库结构与开发
+## 仓库结构
 
-| 路径 | 说明 |
-| --- | --- |
-| `nav-ws/` | 机器人端 ROS 2 导航内核，submodule（仓库 `nav-ws`） |
-| `web/` | Web 控制台（导航 + 云台，单一 Nuxt 应用），submodule（仓库 `web-console`） |
-| `deploy/` | 部署层：systemd 单元、独立 Lichtblick 自托管容器及其布局、运行包装脚本、装机文档 |
-| `docs/` | 主仓库文档 |
-| `CONTRIBUTING.md` | 开发与贡献规范（工程边界、检查项、部署口径） |
+```text
+ORION/
+├── bazel/              # 构建规则、平台、工具链
+├── third_party/        # ROS Jazzy / native / Node 桥
+├── modules/            # 纯算法（无 ROS）+ ros2_launcher
+├── ros/src/            # ROS 2 包：节点、接口、插件、nav_web
+├── platform/           # 板级适配
+├── clients/            # 上位机（可替换；web 为 demo）
+├── remote/             # 构建、打包、部署、OTA
+├── config/             # 运行配置与可视化布局
+├── docker/             # 开发、CI、aarch64 sysroot
+├── docs/               # 架构与重构文档
+└── justfile            # 开发入口
+```
 
-克隆时拉取子仓库：
+依赖方向：`third_party → modules → ros/src ← platform`，`ros/src` 与
+`clients/*` 只通过 `nav_web` 的 REST/WS 契约相连；`remote/` 消费构建产物。
+
+## 快速开始
 
 ```bash
 git clone --recurse-submodules git@github.com:xiaozhuABCD1234/ORION.git
-# 已克隆过的仓库：
-git submodule update --init --recursive
-```
-
-首次克隆后启用 Git 钩子（分支名、提交信息、文件大小等校验）：
-
-```bash
+cd ORION
 git config core.hooksPath .githooks
 chmod +x .githooks/*
+
+just build          # colcon，源码在 ros/src
+just test
+just build-bazel    # Bazel，默认 x86_64
+just test-bazel
 ```
 
-开发流程、代码归属与提交前检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；提交信息模板见
-[.gitmessage](.gitmessage)，钩子规则见 CONTRIBUTING.md。业务代码请进入
-`nav-ws/` 或 `web/` 仓库提交。
+Bazel 版本固定在 [.bazelversion](.bazelversion)（8.4.1）。`tools/bazel` 会优先使用
+bazelisk，其次使用本机的 `bazel-8.4.1`。
 
----
+## 客户端
+
+`clients/` 不属于 Bazel 图。当前只有 `clients/web`（Nuxt demo，独立仓库）；
+后续 Android/iOS 客户端直接加目录，各自构建，不进入机器人发布包。
+契约见 [clients/README.md](clients/README.md)。
+
+## 文档
+
+- [重构方案](docs/bazel-refactor-plan.md)
+- [重构进度](docs/bazel-refactor-progress.md)
+- [贡献规范](CONTRIBUTING.md)
+- [ROS 2 工作区说明](ros/README.md)
+- [部署说明](remote/README.md)

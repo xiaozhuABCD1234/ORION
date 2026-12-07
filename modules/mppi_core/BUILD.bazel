@@ -1,0 +1,30 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "mppi_core",
+    srcs = ["src/trajectory_utils.cpp"],
+    hdrs = glob(["include/mppi_core/*.hpp"]),
+    deps = [
+        "//modules/path_ops",
+        "//ros/src/robot_control:robot_control_cc",
+        "@ros_jazzy//:builtin_interfaces_cc",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav2_costmap_2d",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+    ],
+)
+
+orion_cc_test(
+    name = "test_esdf_costmap",
+    src = "test/test_esdf_costmap.cpp",
+    deps = [":mppi_core"],
+)
+
+orion_cc_test(
+    name = "test_trajectory_utils",
+    src = "test/test_trajectory_utils.cpp",
+    deps = [":mppi_core"],
+)

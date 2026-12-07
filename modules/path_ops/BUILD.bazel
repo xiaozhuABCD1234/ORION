@@ -1,0 +1,15 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "path_ops",
+    srcs = ["src/path_ops.cpp"],
+    hdrs = glob(["include/path_ops/*.hpp"]),
+)
+
+orion_cc_test(
+    name = "test_path_ops",
+    src = "test/test_path_ops.cpp",
+    deps = [":path_ops"],
+)

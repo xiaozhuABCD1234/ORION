@@ -1,0 +1,8 @@
+# M20-only override for the embedded local-controller costmap.
+# M20 footprint follows the official 0.82 x 0.506 m outline; with 0.02 m
+# local costmap padding its circumscribed radius is about 0.50 m.
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      inflation_layer:
+        inflation_radius: 0.60

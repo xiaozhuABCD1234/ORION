@@ -1,0 +1,46 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "occupancy_map_2d_core",
+    srcs = ["src/grid.cpp"],
+    hdrs = glob(["include/occupancy_map_2d/*.hpp"]),
+    deps = [
+        "@orion_native//:eigen",
+        "@orion_native//:opencv",
+        "@orion_native//:pcl",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:rclcpp",
+    ],
+)
+
+ros2_cc_binary(
+    name = "occupancy_map_2d_node",
+    srcs = ["src/occupancy_map_2d_node.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        ":occupancy_map_2d_core",
+        "@orion_native//:eigen",
+        "@orion_native//:pcl",
+        "@ros_jazzy//:message_filters",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:pcl_conversions",
+        "@ros_jazzy//:sensor_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:std_srvs_cc",
+        "@ros_jazzy//:tf2",
+        "@ros_jazzy//:tf2_eigen",
+        "@ros_jazzy//:tf2_ros",
+    ],
+)
+
+orion_cc_test(
+    name = "test_grid",
+    src = "test/test_grid.cpp",
+    deps = [":occupancy_map_2d_core"],
+)

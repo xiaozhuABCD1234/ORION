@@ -1,0 +1,26 @@
+load("@rules_python//python:py_test.bzl", "py_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_test")
+load("//bazel/macros:rosidl.bzl", "ros2_interface_library")
+
+package(default_visibility = ["//visibility:public"])
+
+ros2_interface_library(
+    name = "drdds",
+    package_name = "drdds",
+    msgs = glob(["msg/*.msg"]),
+    with_python = True,
+)
+
+ros2_cc_test(
+    name = "test_drdds_interfaces",
+    src = "test/test_drdds_bazel.cpp",
+    deps = [":drdds_cc"],
+)
+
+py_test(
+    name = "test_drdds_py_import",
+    srcs = ["test/test_drdds_py_import.py"],
+    main = "test/test_drdds_py_import.py",
+    tags = ["orion_unit_test"],
+    deps = [":drdds_py"],
+)

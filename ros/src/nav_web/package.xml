@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.ros.org/schema/package_format3.xsd"?>
+<package format="3">
+  <name>nav_web</name>
+  <version>0.3.0</version>
+  <description>导航 API 与 WebSocket 后端（C++/rclcpp）：导航与建图、地图管理、任务、遥控</description>
+  <maintainer email="dev@example.com">ORION</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>robot_control</depend>
+  <depend>nlohmann-json3-dev</depend>
+  <!-- 地图 YAML 解析：rosdep 键 yaml-cpp 解析为 apt libyaml-cpp-dev；
+       不引入 yaml_cpp_vendor（会拉起 vendor 包并重复编译 yaml-cpp）。 -->
+  <depend>yaml-cpp</depend>
+
+  <depend>libpng-dev</depend>
+  <!-- 地图 zip 打包：rosdep 键 libzip-dev 解析为 apt libzip-dev。 -->
+  <depend>libzip-dev</depend>
+  <depend>libssl-dev</depend>
+  <depend>libboost-system-dev</depend>
+  <!-- Boost.URL 属于系统 Boost 1.83 组件（apt libboost-url-dev），rosdep 无独立
+       键；头文件由 libboost-dev 提供，链接库随系统 Boost 安装。 -->
+  <depend>libboost-dev</depend>
+
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>ament_lint_auto</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

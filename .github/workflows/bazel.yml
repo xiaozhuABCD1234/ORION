@@ -1,0 +1,151 @@
+name: bazel
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: bazel-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BAZELISK_VERSION: "1.26.0"
+
+jobs:
+  # -------------------------------------------------------------------------
+  # x86_64: unit tests and the M0 ROS 2 Jazzy smoke.
+  # -------------------------------------------------------------------------
+  x86:
+    name: x86_64 unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install ROS 2 Jazzy
+        uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: jazzy
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libeigen3-dev libpcl-dev libopencv-dev libceres-dev \
+            libboost-all-dev libvtk9-dev libgtsam-dev liboctomap-dev \
+            libyaml-cpp-dev nlohmann-json3-dev libzip-dev libpng-dev \
+            libtbb-dev ros-jazzy-small-gicp-vendor
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.14.0
+        with:
+          bazelisk-version: ${{ env.BAZELISK_VERSION }}
+          bazelisk-cache: true
+          disk-cache: true
+          repository-cache: true
+
+      - name: Build smoke
+        run: bazel build --config=x86 //bazel/smoke:rclcpp_smoke
+
+      - name: Build ROS nodes
+        run: bazel build --config=x86 //...
+
+      - name: Unit tests
+        run: bazel test --config=x86 --config=unit //...
+
+  # -------------------------------------------------------------------------
+  # aarch64 cross: build the sysroot from docker/sysroot, then compile the
+  # same rclcpp smoke for the board. This is the M0 cross gate.
+  # -------------------------------------------------------------------------
+  arm64-cross:
+    name: aarch64 cross build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld binutils-aarch64-linux-gnu
+
+      - name: Restore sysroot cache
+        id: sysroot-cache
+        uses: actions/cache@v4
+        with:
+          path: .sysroot/arm64
+          key: orion-sysroot-${{ hashFiles('docker/sysroot/arm64.Dockerfile') }}
+
+      - name: Set up QEMU
+        if: steps.sysroot-cache.outputs.cache-hit != 'true'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        if: steps.sysroot-cache.outputs.cache-hit != 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Export aarch64 sysroot
+        if: steps.sysroot-cache.outputs.cache-hit != 'true'
+        run: docker/sysroot/export.sh --dest "$PWD/.sysroot/arm64"
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.14.0
+        with:
+          bazelisk-version: ${{ env.BAZELISK_VERSION }}
+          bazelisk-cache: true
+          disk-cache: true
+          repository-cache: true
+
+      - name: Cross-build smoke and modules
+        run: |
+          bazel build \
+            --config=arm64 \
+            --repo_env=ORION_SYSROOT="$PWD/.sysroot/arm64" \
+            //bazel/... //modules/...
+
+      - name: Check ELF architecture
+        run: |
+          BIN=$(bazel info bazel-bin --config=arm64 --repo_env=ORION_SYSROOT="$PWD/.sysroot/arm64")
+          file "$BIN/bazel/smoke/_rclcpp_smoke_cc" | tee /tmp/elf-smoke.txt
+          file "$BIN/modules/planner_core/libplanner_core.so" | tee /tmp/elf-planner.txt
+          grep -q "ARM aarch64" /tmp/elf-smoke.txt
+          grep -q "ARM aarch64" /tmp/elf-planner.txt
+
+  # -------------------------------------------------------------------------
+  # aarch64 native: self-hosted board runner. Enable by setting the repository
+  # variable ORION_ARM64_RUNNER=true; otherwise the job is skipped so PRs do
+  # not queue forever.
+  # -------------------------------------------------------------------------
+  arm64-native:
+    name: aarch64 native unit tests
+    if: ${{ vars.ORION_ARM64_RUNNER == 'true' }}
+    runs-on: [self-hosted, linux, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.14.0
+        with:
+          bazelisk-version: ${{ env.BAZELISK_VERSION }}
+
+      - name: Unit tests
+        run: bazel test --config=arm64_native --config=unit //...
+
+  # -------------------------------------------------------------------------
+  # Web (M4): uncomment when //web targets land.
+  # -------------------------------------------------------------------------
+  # web:
+  #   name: web build
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: bazel-contrib/setup-bazel@0.14.0
+  #     - run: bazel build //web:console //deploy:web_bundle
+  #     - run: file bazel-bin/web/node/bin/node

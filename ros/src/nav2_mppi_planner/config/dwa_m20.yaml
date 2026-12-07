@@ -1,0 +1,15 @@
+# Native M20 DWA profile.
+local_planner_nav2:
+  ros__parameters:
+    dwa.vx_min: 0.0
+    dwa.vx_max: 0.45
+    dwa.wz_max: 0.60
+    dwa.accel_x: 0.50
+    dwa.accel_wz: 0.80
+    dwa.sim_time: 2.0
+    dwa.sim_granularity: 0.10
+    recovery.enabled: true
+    recovery.retry_stalled_tracking: true
+    recovery.collision_check_enabled: true
+    recovery.chassis_enabled_topic: /m20/enabled
+    recovery.estop_active_topic: /m20/estop_active

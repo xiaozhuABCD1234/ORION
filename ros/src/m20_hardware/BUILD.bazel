@@ -1,0 +1,32 @@
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+ros2_cc_binary(
+    name = "m20_bridge",
+    srcs = ["src/m20_bridge.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:std_srvs_cc",
+    ],
+)
+
+ros2_cc_binary(
+    name = "m20_native_bridge",
+    srcs = ["src/m20_native_bridge.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    deps = [
+        "//ros/src/drdds:drdds_cc",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:std_srvs_cc",
+    ],
+)

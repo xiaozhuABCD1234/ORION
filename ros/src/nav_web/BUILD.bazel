@@ -1,0 +1,78 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "nav_web_core",
+    srcs = [
+        "src/http_server.cpp",
+        "src/map_store.cpp",
+        "src/mission.cpp",
+        "src/png.cpp",
+        "src/recorder.cpp",
+        "src/ros2_adapter.cpp",
+        "src/routes.cpp",
+        "src/storage.cpp",
+    ],
+    hdrs = glob(["include/nav_web/*.hpp"]),
+    deps = [
+        "//ros/src/robot_control:robot_control_cc",
+        "@orion_native//:boost_url",
+        "@orion_native//:libzip",
+        "@orion_native//:nlohmann_json",
+        "@orion_native//:openssl",
+        "@orion_native//:png",
+        "@orion_native//:yaml_cpp",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:rclcpp",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:std_srvs_cc",
+        "@ros_jazzy//:tf2_msgs_cc",
+        "@ros_jazzy//:tf2_ros",
+    ],
+)
+
+ros2_cc_binary(
+    name = "nav_web",
+    srcs = ["src/main.cpp"],
+    data = glob(["launch/**"]),
+    deps = [":nav_web_core"],
+)
+
+orion_cc_test(
+    name = "test_png",
+    src = "test/test_png.cpp",
+    deps = [":nav_web_core"],
+)
+
+orion_cc_test(
+    name = "test_map_store",
+    src = "test/test_map_store.cpp",
+    deps = [":nav_web_core"],
+)
+
+orion_cc_test(
+    name = "test_storage",
+    src = "test/test_storage.cpp",
+    deps = [":nav_web_core"],
+)
+
+orion_cc_test(
+    name = "test_mission",
+    src = "test/test_mission.cpp",
+    deps = [":nav_web_core"],
+)
+
+orion_cc_test(
+    name = "test_http_response",
+    src = "test/test_http_response.cpp",
+    deps = [":nav_web_core"],
+)
+
+orion_cc_test(
+    name = "test_routes",
+    src = "test/test_routes.cpp",
+    deps = [":nav_web_core"],
+)

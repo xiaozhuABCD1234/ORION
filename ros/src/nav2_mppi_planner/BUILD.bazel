@@ -1,0 +1,84 @@
+load("@rules_cc//cc:defs.bzl", "cc_import")
+load("//bazel/macros:cc.bzl", "orion_cc_library")
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary", "ros2_cc_test", "ros2_shared_library")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "nav2_mppi_planner_core",
+    srcs = ["src/goal_checker.cpp"],
+    hdrs = glob(["include/nav2_mppi_planner/*.hpp"]),
+    deps = [
+        "//modules/mppi_core",
+        "//modules/path_ops",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:nav2_core",
+        "@ros_jazzy//:nav2_util",
+        "@ros_jazzy//:rclcpp",
+        "@ros_jazzy//:rclcpp_lifecycle",
+        "@ros_jazzy//:tf2",
+    ],
+)
+
+ros2_shared_library(
+    name = "libnav2_mppi_planner_esdf_layer.so",
+    srcs = ["src/esdf_layer.cpp"],
+    hdrs = glob(["include/nav2_mppi_planner/*.hpp"]),
+    data = ["plugins.xml"],
+    soname = "libnav2_mppi_planner_esdf_layer.so",
+    deps = [
+        "//modules/mppi_core",
+        "@ros_jazzy//:nav2_costmap_2d",
+        "@ros_jazzy//:nav2_util",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:pluginlib",
+    ],
+)
+
+cc_import(
+    name = "nav2_mppi_planner_esdf_layer_import",
+    shared_library = ":libnav2_mppi_planner_esdf_layer.so",
+)
+
+ros2_cc_binary(
+    name = "local_planner_nav2",
+    srcs = [
+        "src/local_planner_node.cpp",
+        "src/main.cpp",
+    ],
+    hdrs = glob(["include/nav2_mppi_planner/*.hpp"]),
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]) + ["plugins.xml"],
+    deps = [
+        ":nav2_mppi_planner_core",
+        ":nav2_mppi_planner_esdf_layer_import",
+        "//ros/src/robot_control:robot_control_cc",
+        "//ros/src/robot_model:robot_model_cc",
+        "@orion_native//:eigen",
+        "@ros_jazzy//:geometry_msgs_cc",
+        "@ros_jazzy//:lifecycle_msgs_cc",
+        "@ros_jazzy//:nav2_core",
+        "@ros_jazzy//:nav2_costmap_2d",
+        "@ros_jazzy//:nav2_util",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:rclcpp_lifecycle",
+        "@ros_jazzy//:sensor_msgs_cc",
+        "@ros_jazzy//:std_msgs_cc",
+        "@ros_jazzy//:tf2",
+        "@ros_jazzy//:tf2_ros",
+        "@ros_jazzy//:visualization_msgs_cc",
+    ],
+)
+
+ros2_cc_test(
+    name = "test_goal_checker",
+    src = "test/test_goal_checker.cpp",
+    deps = [
+        ":nav2_mppi_planner_core",
+        "@ros_jazzy//:nav2_core",
+        "@ros_jazzy//:rclcpp_lifecycle",
+        "@ros_jazzy//:tf2",
+    ],
+)

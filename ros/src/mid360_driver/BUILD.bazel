@@ -1,0 +1,35 @@
+load("//bazel/macros:ros2.bzl", "ros2_shared_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Livox Mid-360/Mid-70 component library. The ROS package is normally loaded
+# by a component container; the two registered node classes stay in this .so.
+ros2_shared_library(
+    name = "libmid360_driver.so",
+    srcs = [
+        "src/mid360_driver.cpp",
+        "src/mid360_driver_node.cpp",
+        "src/mid70_driver.cpp",
+        "src/mid70_driver_node.cpp",
+    ],
+    hdrs = glob([
+        "src/*.h",
+        "src/*.hpp",
+    ]),
+    copts = [
+        "-std=gnu++20",
+        "-Iros/src/mid360_driver/src",
+    ],
+    data = glob([
+        "config/**",
+        "launch/**",
+    ]),
+    ros_deps = [
+        "@ros_jazzy//:rclcpp",
+        "@ros_jazzy//:rclcpp_components",
+        "@ros_jazzy//:sensor_msgs_cc",
+    ],
+    soname = "libmid360_driver.so",
+    strip_include_prefix = "src",
+    deps = ["@orion_native//:boost_url"],
+)

@@ -1,0 +1,55 @@
+/**:
+  ros__parameters:
+    odom_topic: /aft_mapped_to_init
+    cloud_topic: /cloud_registered_body
+    ground_topic: /ground_segmentation/ground
+    nonground_topic: /ground_segmentation/nonground
+    runtime.stamp_tolerance: 0.05
+    runtime.gravity_align: true
+
+    segmentation.algorithm: patchwork
+
+    segmentation.min_range: 0.5
+    segmentation.max_range: 30.0
+
+    segmentation.polar.ring_size: 0.5
+    segmentation.polar.sectors: 120
+    segmentation.polar.min_cell_points: 1
+    segmentation.polar.seed_height_band: 0.15
+    segmentation.polar.ground_height_threshold: 0.12
+    segmentation.polar.max_ground_step: 0.15
+    segmentation.polar.max_slope_deg: 20.0
+    segmentation.polar.ground_alpha: 0.65
+    segmentation.polar.initial_ground_tolerance: 0.8
+    segmentation.polar.ground_estimation_range: 10.0
+
+    segmentation.linefit.ring_size: 0.5
+    segmentation.linefit.sectors: 360
+    segmentation.linefit.num_lpr: 20
+    segmentation.linefit.num_iter: 3
+    segmentation.linefit.min_seed_points: 3
+    segmentation.linefit.th_seeds: 0.20
+    segmentation.linefit.th_dist: 0.10
+    segmentation.linefit.uprightness_thr: 0.707
+    segmentation.linefit.max_slope_deg: 20.0
+    segmentation.linefit.max_ground_step: 0.15
+    segmentation.linefit.initial_ground_tolerance: 0.8
+    segmentation.linefit.ground_bottom_percentile: 0.05
+
+    segmentation.patchwork.zone_ranges: [0.0, 4.0, 8.0, 14.0, 30.0]
+    segmentation.patchwork.sectors_per_zone: [16, 32, 54, 32]
+    segmentation.patchwork.rings_per_zone: [4, 4, 4, 4]
+    segmentation.patchwork.num_lpr: 20
+    segmentation.patchwork.num_iter: 3
+    segmentation.patchwork.min_bucket_points: 5
+    # 缩窄平面种子和内点带，减少路缘突起、灌木底部被并入地面。
+    segmentation.patchwork.th_seeds: 0.18
+    segmentation.patchwork.th_dist: 0.08
+    segmentation.patchwork.uprightness_thr: 0.707
+    # 0.08 -> 0.12:室外小区路面(铺装砖/沥青/井盖/草地边缘)比室内瓷砖粗糙得多,
+    # 0.08 的平坦度阈值会把室外粗面整块判成非地面(全部进 nonground → 代价图里一片假障碍)。
+    segmentation.patchwork.flatness_thr: 0.12
+    segmentation.patchwork.max_ground_height: 1.50
+    segmentation.patchwork.ground_bottom_percentile: 0.05
+    segmentation.patchwork.enable_temporal_revert: true
+    segmentation.patchwork.temporal_revert_ratio: 0.5

@@ -1,0 +1,23 @@
+load("//bazel/macros:cc.bzl", "orion_cc_library", "orion_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+orion_cc_library(
+    name = "costmap_core",
+    srcs = ["src/costmap.cpp"],
+    hdrs = glob(["include/costmap_core/*.hpp"]),
+    deps = [
+        "@orion_native//:eigen",
+        "@orion_native//:opencv",
+        "@orion_native//:pcl",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:rclcpp",
+    ],
+)
+
+orion_cc_test(
+    name = "test_costmap",
+    size = "medium",
+    src = "test/test_costmap.cpp",
+    deps = [":costmap_core"],
+)

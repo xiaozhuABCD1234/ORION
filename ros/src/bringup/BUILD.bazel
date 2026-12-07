@@ -1,0 +1,18 @@
+load("//bazel/macros:ros2.bzl", "ros2_cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+ros2_cc_binary(
+    name = "map_watchdog",
+    srcs = ["src/map_watchdog.cpp"],
+    data = glob([
+        "config/**",
+        "launch/**",
+        "rviz/**",
+    ]),
+    deps = [
+        "@orion_native//:octomap",
+        "@ros_jazzy//:nav_msgs_cc",
+        "@ros_jazzy//:octomap_msgs_cc",
+    ],
+)

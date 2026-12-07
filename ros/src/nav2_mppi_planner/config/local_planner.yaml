@@ -1,0 +1,64 @@
+# Differential-drive DWA local controller parameters.
+local_planner_nav2:
+  ros__parameters:
+    controller_frequency: 20.0
+    frames.world: map
+    frames.robot: base_footprint
+    topics.path: /planner/path
+    topics.obstacle_grid: /costmap_2d/obstacle_grid
+    topics.esdf: /esdf/local/distance
+    topics.esdf_meta: /esdf/local/meta
+    topics.odom: /odom
+    topics.robot_profile: /robot_profile
+    topics.cmd_vel: /cmd_vel
+    topics.trajectory: /planner/local_trajectory
+    topics.markers: /planner/local_markers
+
+    runtime.obstacle_timeout: 0.50
+    runtime.odom_timeout: 0.50
+    runtime.goal_change_threshold: 0.25
+    runtime.path_tail_length: 8.0
+    runtime.path_backtrack: 2
+    runtime.publish_markers: true
+    runtime.publish_cmd_vel: true
+
+    # Differential-drive dynamic window: forward speed is not capped below 1 m/s.
+    dwa.vx_min: 0.0
+    dwa.vx_max: 1.0
+    dwa.wz_max: 0.40
+    dwa.accel_x: 1.50
+    dwa.accel_wz: 0.80
+    dwa.sim_time: 2.0
+    dwa.sim_granularity: 0.10
+    dwa.vx_samples: 5
+    dwa.wz_samples: 11
+    dwa.path_weight: 4.0
+    dwa.goal_weight: 1.0
+    dwa.progress_weight: 3.0
+    dwa.heading_weight: 0.8
+    dwa.obstacle_weight: 4.0
+    dwa.speed_weight: 2.0
+    dwa.turn_weight: 0.15
+
+    recovery.enabled: false
+    recovery.retry_stalled_tracking: false
+    recovery.collision_check_enabled: true
+    recovery.trigger_delay: 2.0
+    recovery.stall_timeout: 3.0
+    recovery.max_attempts: 2
+    recovery.reverse_distance: 0.15
+    recovery.reverse_speed: 0.08
+    recovery.turn_angle: 0.26
+    recovery.turn_speed: 0.20
+    recovery.collision_step: 0.025
+    recovery.replan_wait: 1.5
+    recovery.global_status_topic: /planner/global_status
+    recovery.navigation_enabled_topic: /nav_web/navigation_enabled
+    recovery.chassis_enabled_topic: /m20/enabled
+    recovery.estop_active_topic: /m20/estop_active
+
+    profile.apply_footprint: true
+    profile.apply_speed_limits: true
+    goal_checker.xy_goal_tolerance: 0.20
+    goal_checker.yaw_goal_tolerance: 0.30
+    goal_checker.stateful: false

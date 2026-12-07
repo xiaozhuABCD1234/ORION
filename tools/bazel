@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Bazel version shim for ORION.
+#
+# The Debian/Ubuntu "bazel" package is a version wrapper that executes
+# tools/bazel when it exists. CI installs bazelisk; developer machines usually
+# have a single unpacked bazel-8.4.1. Resolve in that order so `bazel build`
+# works in both environments.
+set -euo pipefail
+
+if [[ -n "${BAZEL_REAL:-}" && -x "${BAZEL_REAL}" ]]; then
+  exec "${BAZEL_REAL}" "$@"
+fi
+
+if command -v bazelisk >/dev/null 2>&1; then
+  exec bazelisk "$@"
+fi
+
+for candidate in \
+  "${HOME}/.local/bin/bazel-8.4.1" \
+  "/usr/local/bin/bazel-8.4.1" \
+  "/tmp/bazel841/usr/bin/bazel-8.4.1"; do
+  if [[ -x "${candidate}" ]]; then
+    exec "${candidate}" "$@"
+  fi
+done
+
+if command -v bazel-8.4.1 >/dev/null 2>&1; then
+  exec bazel-8.4.1 "$@"
+fi
+
+echo "ORION requires Bazel 8.4.1 (see .bazelversion)." >&2
+echo "Install bazelisk, or put bazel-8.4.1 in ~/.local/bin or /usr/local/bin." >&2
+exit 127

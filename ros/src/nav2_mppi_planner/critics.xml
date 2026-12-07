@@ -1,0 +1,5 @@
+<library path="nav2_mppi_planner_esdf_critic">
+  <class type="mppi::critics::EsdfClearanceCritic" base_class_type="mppi::critics::CriticFunction">
+    <description>Nav2 footprint collision checking with local ESDF clearance scoring.</description>
+  </class>
+</library>
