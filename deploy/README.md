@@ -1,8 +1,15 @@
 # ORION 部署层（deploy/）
 
-nav-ws 只保留 ROS 2 导航内核（源码、launch、测试）与 C++（rclcpp）后端 `nav_web`。
+nav-ws 同时保留 ROS 2 导航内核（源码、launch、测试）与原生零 ROS 管线
+（`build-native/orion_nav`）。`nav_web` 已是纯 C++（零 rclcpp / 零 ros2 bag）后端，
+通过 Unix socket IPC（默认 `/tmp/orion_nav/nav.sock`）连接 `orion_nav`。
 依赖安装、构建入口、开机自启、运行包装脚本与机器相关路径归本目录管理，部署改动不需要改
 `nav-ws/` 或 `web/`。
+
+> 去 ROS 化过渡期：`nav-web@` 仍可独立启动并服务 REST/WS，但必须有进程提供
+> `orion_nav` IPC（`orion_nav --ipc ...`）；当前 `nav-stack@` 启动的是 ROS 导航栈，
+> 尚未内置 IPC 桥，页面会显示“导航后端未连接”。原生栈上线时把 `nav-stack` 替换为
+> `orion_nav --profile ... --ipc ...` 即可。
 
 ORION 控制台是独立仓库 `web/console` 中的 Nuxt 应用，由 Nitro（Node）在 **18090** 对外服务，
 并把 `/nav-api/**`、`/nav-ws/state` 反代到 `nav_web`；`nav_web` 只监听 **127.0.0.1:18091**。
@@ -19,7 +26,7 @@ alias djust='just --justfile deploy/justfile'
 
 djust deps --check     # 只检查系统依赖
 djust deps             # 安装缺失依赖（内部 sudo；D435i 加 --with-udev）
-djust build            # 构建 nav-ws（参数透传，如 djust build --packages-select bringup）
+djust build            # 构建 nav-ws：colcon 包 + 原生零 ROS 栈（参数透传，如 djust build --packages-select bringup）
 djust web-build        # 构建 Web 控制台产物（Node ≥ 20.19）
 djust check            # 部署自检：不写系统、不启动服务
 djust install-systemd "$USER"   # 安装并启用 nav-web@ / orion-web@ / Lichtblick
@@ -41,7 +48,7 @@ djust start            # 启动 nav_web、Web 控制台和 Lichtblick
 | `deploy/systemd/nav-stack@.service` | 上位机「重启导航栈」使用的实时 SLAM 和导航服务，按需启动 |
 | `deploy/systemd/orion-lichtblick.service` | Docker 自托管 Lichtblick 网页服务（18092） |
 | `deploy/visualization/orion-3d-layout.json` | Lichtblick 默认 3D 布局 |
-| `deploy/scripts/run_nav_web.sh` | 后端启动包装：加载 ROS 环境、检查后端可执行文件、转交参数并只监听回环 |
+| `deploy/scripts/run_nav_web.sh` | 后端启动包装：优先使用 build-native 产物，检查可执行文件、转交 IPC/参数并只监听回环 |
 | `deploy/scripts/run_web_console.sh` | Web 控制台启动包装：检查 Nitro 产物与 node，注入端口/反代/数据目录后 `exec node` |
 | `deploy/scripts/run_prior_map.sh` | 先验图定位启动包装 |
 | `deploy/scripts/run_nav_stack.sh` | 按底盘和雷达标定配置启动实时导航栈 |
@@ -122,8 +129,10 @@ djust check                   # 上述 + 脚本语法、文件完整性、后端
 
 ## systemd 安装与启用
 
-前置条件：`djust build` 与 `djust web-build` 已执行（C++ 后端随 colcon 构建安装，
-Web 控制台产物由 npm 构建）；`djust deps` 会安装 Docker 与 Foxglove bridge。
+前置条件：`djust build` 与 `djust web-build` 已执行。`djust build` 会先跑 colcon，
+再跑 `just native-build` 产出 `nav-ws/build-native/`（`nav_web` 与 `orion_nav` 已退出
+colcon 构建）；Web 控制台产物由 npm 构建。`djust deps` 会安装 Docker 与
+Foxglove bridge。
 
 ```bash
 sudo ./deploy/install-systemd.sh "$USER"   # 或 djust install-systemd "$USER"

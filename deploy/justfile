@@ -94,11 +94,22 @@ check:
       note "未构建 nav-ws（缺 install/setup.bash）：先运行 just build"
     fi
 
-    nav_web_bin="$ws/install/nav_web/lib/nav_web/nav_web"
+    nav_web_bin="$ws/build-native/nav_web/nav_web"
+    if [ ! -x "$nav_web_bin" ]; then
+      # 兼容尚未清理的旧 colcon 安装产物（nav_web 已退出 colcon 构建）
+      nav_web_bin="$ws/install/nav_web/lib/nav_web/nav_web"
+    fi
     if [ -x "$nav_web_bin" ]; then
       ok "C++ 后端 $nav_web_bin"
     else
-      note "未构建 C++ 后端（缺 $nav_web_bin）：先运行 just build"
+      note "未构建 C++ 后端（缺 $ws/build-native/nav_web/nav_web）：先运行 djust build"
+    fi
+
+    orion_nav_bin="$ws/build-native/orion_nav"
+    if [ -x "$orion_nav_bin" ]; then
+      ok "原生导航栈 $orion_nav_bin"
+    else
+      note "未构建原生导航栈（缺 $orion_nav_bin）：先运行 djust build"
     fi
 
     echo "== 系统依赖 =="
@@ -114,9 +125,11 @@ check:
       exit 1
     fi
 
-# 构建 ROS 工作区（参数透传给 nav-ws justfile 的 build）
+# nav_web 已退出 colcon，必须同时完成 native 构建，否则 nav-web@ 服务无二进制可起。
+# 构建 ROS 工作区（参数透传给 nav-ws justfile 的 build）与原生零 ROS 栈
 build *args:
     just --justfile {{ws}}/justfile --working-directory {{ws}} build {{args}}
+    just --justfile {{ws}}/justfile --working-directory {{ws}} native-build
 
 # 构建 Web 控制台产物（单一 Nuxt 应用，需 Node ≥ 20.19）
 web-build:
