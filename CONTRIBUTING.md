@@ -171,7 +171,7 @@ chmod +x .githooks/*
 | --- | --- |
 | `deploy/`、`.githooks/`、`docs/` | `just --justfile deploy/justfile check`（含 `bash -n`、单元渲染、`systemd-analyze verify`）；安装后再对 `/etc/systemd/system/nav-web@*.service`、`orion-web@*.service` 跑一次 `systemd-analyze verify` |
 | `nav-ws/` C++ | `just build`；`just test`；涉及风格时 `just test-lint` |
-| `nav-ws/` 上位机后端（`src/nav_web`） | `just build`（或 `just build --packages-select nav_web`）；`colcon test --packages-select nav_web` |
+| `nav-ws/` 上位机后端（`src/nav_web`，已退出 colcon） | `just native-build`；`just native-test`（或 `ctest --test-dir build-native -R 'test_(ipc_adapter\|routes\|mission\|map_store)'`） |
 | `web/` 前端 | `djust web-build`；`npm run test`；`npm run typecheck`；SDK 改动加 `npm run check --workspace hik-ptu-web-sdk` |
 
 补充要求：
