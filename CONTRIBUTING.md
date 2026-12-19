@@ -46,10 +46,6 @@ GTSAM：Ubuntu 24.04 仓库有 `libgtsam-dev` 4.2，优先 apt；发行版无该
 cd nav-ws
 just hooks      # 启用 .githooks（克隆后执行一次）
 just build      # colcon build，自动补 gz vendor 的 extra_cmake
-just test       # 单元/集成测试，默认跳过 lint
-just test-lint  # 仅 lint
-just sim        # Gazebo 仿真全栈
-just sim-only   # 只起 Gazebo 场景（不含 SLAM/导航栈），如 just sim-only world_file:=.bench/pcd_sim/<bag>/world.sdf
 just run        # 真机 SLAM 全栈
 ```
 
@@ -170,8 +166,8 @@ chmod +x .githooks/*
 | 改动 | 必跑 |
 | --- | --- |
 | `deploy/`、`.githooks/`、`docs/` | `just --justfile deploy/justfile check`（含 `bash -n`、单元渲染、`systemd-analyze verify`）；安装后再对 `/etc/systemd/system/nav-web@*.service`、`orion-web@*.service` 跑一次 `systemd-analyze verify` |
-| `nav-ws/` C++ | `just build`；`just test`；涉及风格时 `just test-lint` |
-| `nav-ws/` 上位机后端（`src/nav_web`，已退出 colcon） | `just native-build`；`just native-test`（或 `ctest --test-dir build-native -R 'test_(ipc_adapter\|routes\|mission\|map_store)'`） |
+| `nav-ws/` C++ | `just build` |
+| `nav-ws/` 上位机后端（`src/nav_web`，已退出 colcon） | `just native-build` |
 | `web/` 前端 | `djust web-build`；`npm run test`；`npm run typecheck`；SDK 改动加 `npm run check --workspace hik-ptu-web-sdk` |
 
 补充要求：

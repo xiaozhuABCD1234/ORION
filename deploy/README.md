@@ -1,6 +1,6 @@
 # ORION 部署层（deploy/）
 
-nav-ws 同时保留 ROS 2 导航内核（源码、launch、测试）与原生零 ROS 管线
+nav-ws 同时保留 ROS 2 导航内核（源码、launch）与原生零 ROS 管线
 （`build-native/orion_nav`）。`nav_web` 已是纯 C++（零 rclcpp / 零 ros2 bag）后端，
 通过 Unix socket IPC（默认 `/tmp/orion_nav/nav.sock`）连接 `orion_nav`。
 依赖安装、构建入口、开机自启、运行包装脚本与机器相关路径归本目录管理，部署改动不需要改
@@ -82,18 +82,12 @@ ORION 控制台。Lichtblick 与 bridge 默认供机器人内网访问且不提�
 
 - ROS 2 Jazzy：`pcl-ros`、`pcl-conversions`、`octomap-server`、`foxglove-bridge`、
   `octomap-rviz-plugins`、`realsense2-camera`、`nav2-map-server`、
-  `nav2-lifecycle-manager`、`nav2-core`、`nav2-util`、`nav2-costmap-2d`、
-  `nav2-mppi-controller`、`nav2-theta-star-planner`、`small-gicp-vendor`、`gz-sim-vendor`、
-  `gz-plugin-vendor`、`gz-transport-vendor`、`gz-msgs-vendor`
-- 璇玑 Astrall 底盘驱动（轮足四足机器狗，`astrall_hardware` 包）不需要额外 apt 包；
-  真机要带厂商 SDK 压缩包构建：`colcon build --packages-select astrall_hardware
-  --cmake-args -DASTRALL_SDK_ZIP=<ASTRALL_SDK_1.1.1.zip>`，无 SDK 时只构建速度仲裁节点
-  与单元测试（`astrall_bridge` 不构建，bringup 会给出重建提示）
+  `nav2-lifecycle-manager`、`small-gicp-vendor`
 - `libgtsam-dev`（Ubuntu 24.04 仓库即 4.2；若发行版没有该包，按 GTSAM 官方文档
   源码安装 4.2 到 `/usr/local`）
 - C++ 后端编译依赖：`nlohmann-json3-dev`、`libpng-dev`、`zlib1g-dev`、`libzip-dev`、
   `libssl-dev`、`libboost-system-dev`、`libboost-url-dev`、`libyaml-cpp-dev`、
-  `libgtest-dev`、`pkg-config`（探测 libzip）
+  `pkg-config`（探测 libzip）
 - `ffmpeg`：Web 控制台从海康或小云台读取 RTSP 画面时需要；`djust deps` 会一并安装。
 - `docker.io`（Lichtblick 容器运行时）、`git-lfs`、`just`
 
@@ -157,7 +151,7 @@ NAV_STACK_CHASSIS=m20
 NAV_STACK_PROFILE=/etc/orion/m20-calibration.yaml
 ```
 
-`NAV_STACK_CHASSIS` 也可设为 `astrall`。M20 默认使用原生 `/NAV_CMD`，需要 SDK 后端时设置
+M20 默认使用原生 `/NAV_CMD`，需要 SDK 后端时设置
 `NAV_STACK_M20_BACKEND=sdk`。导航页的「重启导航栈」会停止当前导航和人工接管，再启动或重启同名用户的
 `nav-stack@`，网页、Lichtblick 和 `nav_web` 保持运行；nav-stack 会自动启动只读 Foxglove bridge。
 `install-systemd` 为网页运行用户安装该实例的重启权限。
@@ -190,8 +184,8 @@ NAV_STACK_REQUIRE_RELOCALIZATION=1
 | `ROS_DISTRO` | `jazzy` | `nav-web@` | 决定 `/opt/ros/<distro>/setup.bash` |
 | `NAV_WEB_PORT` | `18091` | `nav-web@` | 后端监听端口（固定绑 `127.0.0.1`） |
 | `NAV_WEB_MAP_FRAME` / `NAV_WEB_BASE_FRAME` | `map` / `base_footprint` | `nav-web@` | 坐标帧 |
-| `NAV_WEB_CHASSIS_ENABLED_TOPIC` | `/astrall/enabled` | `nav-web@` | 底盘速度输出使能状态；M20 设置为 `/m20/enabled` |
-| `NAV_WEB_CHASSIS_ENABLE_SERVICE` | `/astrall/enable` | `nav-web@` | 底盘速度输出使能服务；M20 设置为 `/m20/enable` |
+| `NAV_WEB_CHASSIS_ENABLED_TOPIC` | `/m20/enabled` | `nav-web@` | 底盘速度输出使能状态 |
+| `NAV_WEB_CHASSIS_ENABLE_SERVICE` | `/m20/enable` | `nav-web@` | 底盘速度输出使能服务 |
 | `NAV_WEB_BAGS` / `NAV_WEB_MAPS` | `bags` / `PCD/web` | `nav-web@` | 录包与存图目录（相对 nav-ws） |
 | `ORION_WEB_DIR` | `$ORION_ROOT/web` | `orion-web@` | Web 仓库根目录 |
 | `WEB_HOST` | `0.0.0.0` | `orion-web@` | Nitro 监听地址 |

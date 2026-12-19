@@ -14,6 +14,7 @@ BODY_LINE_MAX_LEN=100
 
 BRANCH_PATTERNS=(
   'main'
+  'M20'
   'develop'
   'release/[a-z0-9._-]+'
   '(feat|fix|perf|refactor|test|docs|chore)/[a-z0-9._/-]+'

@@ -1,10 +1,6 @@
-# ORION
+# ORION · M20 真机部署
 
-**Omni-Robot Interactive Online Navigation**
-
-ORION 是一个面向全向机器人（Omni-Robot）的交互式在线导航系统，提供实时建图、在线路径规划、人机交互控制与仿真验证能力。系统采用 Web 控制台 + 机器人端在线导航内核的架构，支持在真实机器人与仿真环境之间切换，并可自托管 Lichtblick 在浏览器查看 ROS 2 实时数据。
-
-> 状态：开发中
+本分支仅适用于 M20。请按 [导航工作区说明](nav-ws/README.md) 构建，并按 [部署说明](deploy/README.md) 配置服务。使用独立安装目录，避免加载其他机型的旧包。
 
 ## 仓库结构与开发
 
