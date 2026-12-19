@@ -7,9 +7,8 @@ ros_distro="${ROS_DISTRO:-jazzy}"
 profile="${NAV_STACK_PROFILE:-}"
 
 case "${NAV_STACK_CHASSIS:-}" in
-  m20) chassis=(astrall_driver:=false m20_driver:=true "m20_backend:=${NAV_STACK_M20_BACKEND:-native}") ;;
-  astrall) chassis=(astrall_driver:=true m20_driver:=false) ;;
-  *) echo '请在 /etc/orion/nav-stack.env 设置 NAV_STACK_CHASSIS=m20 或 astrall' >&2; exit 78 ;;
+  astrall) chassis=(astrall_driver:=true) ;;
+  *) echo '请在 /etc/orion/nav-stack.env 设置 NAV_STACK_CHASSIS=astrall' >&2; exit 78 ;;
 esac
 
 if [ ! -f "$profile" ] || [ ! -r "$profile" ]; then
