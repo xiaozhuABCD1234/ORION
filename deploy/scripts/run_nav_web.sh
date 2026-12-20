@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 启动 nav_web C++ 后端（纯 C++，零 rclcpp）。
+# 默认启动原生 IPC 后端。璇玑 ROS 2 通过 NAV_WEB_BACKEND 显式选择。
 # 后端只监听 127.0.0.1，REST /api/** 与 WebSocket /ws/state 由 Nitro（orion-web）反代；
 # 导航数据来自原生 orion_nav 的 Unix socket IPC（--ipc / ORION_IPC_SOCKET）。
 set -eo pipefail
@@ -12,6 +12,20 @@ if [ ! -d "$ws" ]; then
   exit 1
 fi
 cd "$ws"
+
+if [ "${NAV_WEB_BACKEND:-native}" = astrall_ros2 ]; then
+  if [[ "${ORION_WEB_SOCKET:-}" != /* ]] || [ ! -x "$ws/build/nav_web_ros2/nav_web" ]; then
+    echo '请设置 ORION_WEB_SOCKET 绝对路径并构建 build/nav_web_ros2/nav_web' >&2
+    exit 78
+  fi
+  if [ "${1:-}" = --check ]; then exit 0; fi
+  source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
+  source "$ws/install/setup.bash"
+  umask 0077
+  exec "$ws/build/nav_web_ros2/nav_web" --map-frame "${NAV_WEB_MAP_FRAME:-map}" \
+    --base-frame "${NAV_WEB_BASE_FRAME:-base_footprint}" \
+    --bags-dir "${NAV_WEB_BAGS:-bags}" --maps-dir "${NAV_WEB_MAPS:-PCD/web}" "$@"
+fi
 
 backend_bin="$ws/build-native/nav_web/nav_web"
 if [ ! -x "$backend_bin" ]; then

@@ -6,6 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=%i
+RuntimeDirectory=orion-nav-%i
+RuntimeDirectoryMode=0700
 WorkingDirectory=@NAV_WS_DIR@
 # 可选覆盖：sudo mkdir -p /etc/orion && 写入 NAV_* 变量
 EnvironmentFile=-/etc/orion/nav-ws.env
