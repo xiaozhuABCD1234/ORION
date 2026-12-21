@@ -112,6 +112,12 @@ check:
       note "未构建原生导航栈（缺 $orion_nav_bin）：先运行 djust build"
     fi
 
+    if [ -x "$ws/build/nav_web_ros2/nav_web" ]; then
+      ok "璇玑 ROS 2 控制台后端"
+    else
+      note "未构建璇玑 ROS 2 控制台后端，运行 djust build-ros2-web"
+    fi
+
     echo "== 系统依赖 =="
     if "$deploy_dir/install-deps.sh" --check; then
       ok "install-deps --check"
@@ -130,6 +136,10 @@ check:
 build *args:
     just --justfile {{ws}}/justfile --working-directory {{ws}} build {{args}}
     just --justfile {{ws}}/justfile --working-directory {{ws}} native-build
+
+# 在 colcon 构建完成后编译璇玑 ROS 2 后端
+build-ros2-web:
+    set +u && cd "{{ws}}" && source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash" && source install/setup.bash && cmake -S src/nav_web/ros2 -B build/nav_web_ros2 -DCMAKE_BUILD_TYPE=Release && cmake --build build/nav_web_ros2 -j${CMAKE_BUILD_PARALLEL_LEVEL:-2}
 
 # 构建 Web 控制台产物（单一 Nuxt 应用，需 Node ≥ 20.19）
 web-build:

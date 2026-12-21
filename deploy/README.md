@@ -1,18 +1,14 @@
 # ORION 部署层（deploy/）
 
-nav-ws 同时保留 ROS 2 导航内核（源码、launch）与原生零 ROS 管线
-（`build-native/orion_nav`）。`nav_web` 已是纯 C++（零 rclcpp / 零 ros2 bag）后端，
-通过 Unix socket IPC（默认 `/tmp/orion_nav/nav.sock`）连接 `orion_nav`。
-依赖安装、构建入口、开机自启、运行包装脚本与机器相关路径归本目录管理，部署改动不需要改
-`nav-ws/` 或 `web/`。
+璇玑使用 ROS 2 导航栈。构建工作区和 SDK 底盘桥后，运行 `just --justfile deploy/justfile build-ros2-web`。
+按 [ROS 2 后端配置](../nav-ws/src/nav_web/ros2/README.md) 设置 `NAV_WEB_BACKEND=astrall_ros2`，
+为后端和控制台设置相同的 `ORION_WEB_SOCKET` 绝对路径。此模式通过 Unix 套接字传输 HTTP 和 WebSocket。
+下文的 18091 端口和原生 IPC 说明仅适用于未选择 ROS 2 后端时的兼容模式。
 
-> 去 ROS 化过渡期：`nav-web@` 仍可独立启动并服务 REST/WS，但必须有进程提供
-> `orion_nav` IPC（`orion_nav --ipc ...`）；当前 `nav-stack@` 启动的是 ROS 导航栈，
-> 尚未内置 IPC 桥，页面会显示“导航后端未连接”。原生栈上线时把 `nav-stack` 替换为
-> `orion_nav --profile ... --ipc ...` 即可。
+[自动门触发区](config/README.md) 仅记录靠近事件，现场配置需单独放入控制台数据目录。
 
 ORION 控制台是独立仓库 `web/console` 中的 Nuxt 应用，由 Nitro（Node）在 **18090** 对外服务，
-并把 `/nav-api/**`、`/nav-ws/state` 反代到 `nav_web`；`nav_web` 只监听 **127.0.0.1:18091**。
+并把 `/nav-api/**`、`/nav-ws/state` 反代到 `nav_web`。
 Lichtblick 是独立于 ORION 导航菜单的网页应用，由同机 Docker 容器在 **18092** 自托管。
 导航栈可另行启动只读 Foxglove WebSocket bridge（默认 **8765**）。浏览器直接访问
 `http://<机器人主机>:18092/?ds=foxglove-websocket&ds.url=ws://<机器人主机>:8765/`，即可加载 ORION 默认布局并连接 ROS 数据。
