@@ -4,6 +4,8 @@
 
 sentry 分支使用 ROS 2 导航与 RViz 交互，支持实时建图、路径规划和 Gazebo 仿真。在 `nav-ws` 下执行 `just build` 和 `just sim`，即可启动 RMUL 2027 赛场、全向哨兵及双 MID-360。
 
+局部规划默认使用 DWA。在 `nav-ws` 下运行 `just sim local_controller:=mppi` 可试用[全向 MPPI](nav-ws/src/mppi_local_planner/README.md)。
+
 > 状态：开发中
 
 ## 仓库结构与开发
