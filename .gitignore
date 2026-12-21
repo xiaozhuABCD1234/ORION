@@ -1,5 +1,5 @@
 # ============================================================
-#  子项目：nav-ws 与 web 各自是独立 Git 仓库，以 submodule 形式纳入
+#  导航子项目 nav-ws 以 submodule 形式纳入
 #  主仓库只记录 gitlink；业务提交仍在各子仓库内完成
 #  详见 CONTRIBUTING.md
 # ============================================================
@@ -52,3 +52,6 @@ Thumbs.db
 .agents/
 .venv/
 .env
+
+# Other branches share this independent checkout.
+/web/

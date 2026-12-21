@@ -40,8 +40,6 @@ for arg in "$@"; do
 done
 
 deploy_dir="$(cd "$(dirname "$0")" && pwd)"
-orion_root="$(cd "$deploy_dir/.." && pwd)"
-ws="${NAV_WS_DIR:-$orion_root/nav-ws}"
 
 apt_pkgs=(
   "ros-${ros_distro}-robot-state-publisher"
@@ -69,13 +67,10 @@ apt_pkgs=(
   "nlohmann-json3-dev"
   "libpng-dev"
   "zlib1g-dev"
-  "libzip-dev"
   "libssl-dev"
   "libboost-system-dev"
-  "libboost-url-dev"
   "libyaml-cpp-dev"
   "libgtest-dev"
-  "ffmpeg"
   "pkg-config"
   "git-lfs"
   "just"
@@ -96,16 +91,6 @@ fi
 have_gtsam() {
   pkg-config --exists gtsam 2>/dev/null && return 0
   ldconfig -p 2>/dev/null | grep 'libgtsam\.so' >/dev/null
-}
-
-node_ok() {
-  command -v node >/dev/null 2>&1 || return 1
-  node -e '
-    const [a, b, c] = process.versions.node.split(".").map(Number);
-    const ok = (a === 20 && (b > 19 || (b === 19 && c >= 0))) ||
-               (a === 22 && b >= 12) || a > 22;
-    process.exit(ok ? 0 : 1);
-  ' >/dev/null 2>&1
 }
 
 udev_rule_present() {
@@ -156,35 +141,20 @@ check_deps() {
     missing+=("ROS 2 $ros_distro（ros-${ros_distro}-ros-base）")
   fi
 
-  if command -v node >/dev/null 2>&1; then
-    if node_ok; then
-      report_ok "node $(node --version)（满足 Nuxt 4 的 ≥20.19）"
-    else
-      report_warn "node $(node --version) 过旧：Nuxt 4 Web 控制台构建需 ≥20.19，建议 nvm/NodeSource 安装"
-    fi
-  else
-    report_warn "未安装 node：web/console 无法构建，orion-web 服务也无法启动（需 Node ≥ 20.19）"
-  fi
-
   local dep
-  for dep in nlohmann_json libpng zlib libzip openssl; do
+  for dep in nlohmann_json libpng zlib openssl; do
     if pkg-config --exists "$dep" 2>/dev/null; then
       report_ok "pkg-config $dep $(pkg-config --modversion "$dep")"
     else
-      report_miss "pkg-config $dep（C++ 后端编译需要）"
+      report_miss "pkg-config $dep（导航编译需要）"
       missing+=("$dep 开发包")
     fi
   done
-  if [ -f /usr/include/boost/beast.hpp ]; then
-    report_ok "boost/beast.hpp"
+  if [ -f /usr/include/boost/asio.hpp ]; then
+    report_ok "boost/asio.hpp"
   else
-    report_miss "boost/beast.hpp（libboost-system-dev）"
+    report_miss "boost/asio.hpp（libboost-system-dev）"
     missing+=("libboost-system-dev")
-  fi
-  if [ -f "$ws/src/nav_web/CMakeLists.txt" ]; then
-    report_ok "$ws/src/nav_web/CMakeLists.txt"
-  else
-    report_warn "未找到 $ws/src/nav_web/CMakeLists.txt（NAV_WS_DIR 是否正确？）"
   fi
 
   if udev_rule_present; then
@@ -231,8 +201,7 @@ install_deps() {
 
   echo
   echo "下一步："
-  echo "  just --justfile $deploy_dir/justfile build      # 构建 nav-ws（含 C++ 后端）"
-  echo "  just --justfile $deploy_dir/justfile web-build  # 构建 Web 控制台（web/console）"
+  echo "  just --justfile $deploy_dir/justfile build      # 构建 nav-ws"
 }
 
 install_udev_rules() {

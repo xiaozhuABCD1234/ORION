@@ -3,7 +3,7 @@
 # 格式：<type>(<scope>): <subject>
 #
 # type：feat fix perf docs style refactor test build ci chore revert merge
-# scope：repo docs hooks ci deps workspace nav-ws web deploy（可省略）
+# scope：repo docs hooks ci deps workspace nav-ws deploy（可省略）
 # subject：中文简述，结尾不加句号，显示宽度 ≤ 72（中文按 2 列）
 # 多类改动：fix(repo): 修正钩子路径; docs: 补充说明（每段单独校验）
 # 破坏性改动：在 type/scope 后加 !，并在正文说明迁移方式

@@ -5,8 +5,8 @@
 ALLOWED_TYPES=(feat fix perf docs style refactor test build ci chore revert merge)
 
 # 主仓库只收顶层文件与文档，scope 用固定白名单；
-# 业务代码提交请到 nav-ws/ 或 web/ 各自的仓库。
-SCOPE_WHITELIST=(repo docs hooks ci deps workspace nav-ws web deploy)
+# 业务代码提交请到 nav-ws/ 的仓库。
+SCOPE_WHITELIST=(repo docs hooks ci deps workspace nav-ws deploy)
 
 SUBJECT_MAX_LEN=72
 NO_TRAILING_PERIOD=1
@@ -14,6 +14,7 @@ BODY_LINE_MAX_LEN=100
 
 BRANCH_PATTERNS=(
   'main'
+  'sentry'
   'develop'
   'release/[a-z0-9._-]+'
   '(feat|fix|perf|refactor|test|docs|chore)/[a-z0-9._/-]+'

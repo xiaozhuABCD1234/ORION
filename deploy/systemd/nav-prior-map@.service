@@ -1,7 +1,7 @@
 [Unit]
 Description=ORION 先验地图定位 (Point-LIO + relocalization, %i)
-After=network-online.target nav-web@%i.service
-Wants=network-online.target nav-web@%i.service
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple

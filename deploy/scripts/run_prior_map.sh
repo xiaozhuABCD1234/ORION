@@ -22,5 +22,5 @@ args=()
 [ -n "${NAV_PRIOR_MAP_YAML:-}" ] && args+=("map_yaml:=$NAV_PRIOR_MAP_YAML")
 
 exec ros2 launch bringup prior_map.launch.py \
-  "${args[@]+"${args[@]}"}" console:=false rosbridge:=false foxglove:=true \
+  "${args[@]+"${args[@]}"}" foxglove:=true \
   "foxglove_port:=${FOXGLOVE_PORT:-8765}" "$@"

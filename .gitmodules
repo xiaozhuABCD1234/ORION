@@ -1,6 +1,3 @@
 [submodule "nav-ws"]
 	path = nav-ws
 	url = ssh://git@ssh.github.com:443/xiaozhuABCD1234/nav-ws.git
-[submodule "web"]
-	path = web
-	url = ssh://git@ssh.github.com:443/xiaozhuABCD1234/web-console.git

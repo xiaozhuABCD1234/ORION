@@ -53,5 +53,5 @@ source "/opt/ros/$ros_distro/setup.bash"
 source "$ws/install/setup.bash"
 cd "$ws"
 exec ros2 launch bringup astrall_navigation.launch.py "profile:=$profile" \
-  "${chassis[@]}" "${relocalization_args[@]}" console:=false rosbridge:=false foxglove:=true \
+  "${chassis[@]}" "${relocalization_args[@]}" foxglove:=true \
   "foxglove_port:=${FOXGLOVE_PORT:-8765}"

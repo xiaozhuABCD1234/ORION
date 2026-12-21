@@ -17,7 +17,7 @@ esac
 cat >> "$file" <<EOF
 # 格式: <type>(<scope>): <subject>
 # type: ${ALLOWED_TYPES[*]}
-# scope: ${SCOPE_WHITELIST[*]}（业务代码请到 nav-ws/ 或 web/ 仓库提交）
+# scope: ${SCOPE_WHITELIST[*]}（业务代码请到 nav-ws/ 仓库提交）
 # subject: 中文简述，结尾不加句号，≤${SUBJECT_MAX_LEN} 显示宽度
 # 多类改动用 "; " 连接: fix(repo): xxx; docs: xxx
 # 正文与标题之间空一行，单行 ≤${BODY_LINE_MAX_LEN} 显示宽度
