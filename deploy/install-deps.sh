@@ -79,13 +79,19 @@ apt_pkgs=(
   "pkg-config"
   "git-lfs"
   "just"
-  "docker.io"
 )
 
 is_installed() {
   # grep 读到底再退出，避免 pipefail 下生产者收到 SIGPIPE 导致误判
   dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | grep '^ii' >/dev/null
 }
+
+# Docker CE already supplies both engine and CLI and conflicts with docker.io.
+if is_installed docker-ce && is_installed docker-ce-cli; then
+  apt_pkgs+=(docker-ce docker-ce-cli)
+else
+  apt_pkgs+=(docker.io)
+fi
 
 have_gtsam() {
   pkg-config --exists gtsam 2>/dev/null && return 0
