@@ -35,7 +35,7 @@ if [ ! -f "$ws/install/setup.bash" ]; then
   echo "警告：$ws/install/setup.bash 不存在，服务启动前请先构建 nav-ws" >&2
 fi
 
-template_units=(nav-prior-map@.service nav-stack@.service orion-lichtblick.service)
+template_units=(nav-stack@.service)
 enable_units=(nav-stack@)
 
 sed_escape() {
@@ -83,17 +83,7 @@ done
 
 cat <<EOF
 
-完成。常用命令：
-  sudo systemctl start  orion-lichtblick
+已启用 RM 哨兵导航。请在 /etc/orion/nav-stack.env 设置 NAV_STACK_PROFILE。
   sudo systemctl status nav-stack@$unit_user
-  sudo systemctl status orion-lichtblick
-  journalctl -u nav-stack@$unit_user -u orion-lichtblick -f
-  sudo systemctl start  nav-prior-map@$unit_user   # 需要先验地图时手动启动
-
-导航配置见 /etc/orion/nav-stack.env，可视化配置见
-/etc/orion/visualizer.env（LICHTBLICK_* / FOXGLOVE_*），变量见 deploy/README.md，
-systemctl restart 后生效。
-
-更新 Lichtblick 镜像：sudo docker pull ghcr.io/lichtblick-suite/lichtblick:latest，
-然后 sudo systemctl restart orion-lichtblick。
+  journalctl -u nav-stack@$unit_user -f
 EOF

@@ -49,7 +49,7 @@ just test       # 单元/集成测试，默认跳过 lint
 just test-lint  # 仅 lint
 just sim        # Gazebo 仿真全栈
 just sim-only   # 只起 Gazebo 场景（不含 SLAM/导航栈），如 just sim-only world_file:=.bench/pcd_sim/<bag>/world.sdf
-just run        # 真机 SLAM 全栈
+just run profile:=/绝对路径/实测.yaml  # 哨兵真机导航
 ```
 
 ### 2.2 部署层
@@ -151,5 +151,5 @@ chmod +x .githooks/*
 ## 9. 部署变更与兼容
 
 - 单元拆分或改名时，在部署说明中提供旧服务迁移步骤。
-- 任何影响真机安全的改动（急停 `/estop`、SDK 控制权 `/astrall/enable`、底盘桥接）必须在
+- 任何影响真机安全的改动（急停 `/estop`、底盘使能反馈 `/chassis/enabled`、底盘桥接）必须在
   `deploy/README.md` 或 `nav-ws/README.md` 中写明操作顺序与回退方式。

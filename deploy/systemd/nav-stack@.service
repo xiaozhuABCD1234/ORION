@@ -1,8 +1,7 @@
 [Unit]
-Description=ORION 导航栈 (SLAM + MPPI, %i)
+Description=RM 哨兵导航 (Point-LIO + 全向 DWA, %i)
 After=network-online.target
 Wants=network-online.target
-Conflicts=nav-prior-map@%i.service
 
 [Service]
 Type=exec
@@ -10,7 +9,6 @@ User=%i
 WorkingDirectory=@NAV_WS_DIR@
 EnvironmentFile=-/etc/orion/nav-ws.env
 EnvironmentFile=-/etc/orion/nav-stack.env
-EnvironmentFile=-/etc/orion/visualizer.env
 ExecStartPre=/bin/bash @ORION_ROOT@/deploy/scripts/run_nav_stack.sh --check
 ExecStart=/bin/bash @ORION_ROOT@/deploy/scripts/run_nav_stack.sh
 KillSignal=SIGINT

@@ -6,11 +6,10 @@ ws="${NAV_WS_DIR:-$(dirname "$deploy_dir")/nav-ws}"
 ros_distro="${ROS_DISTRO:-jazzy}"
 profile="${NAV_STACK_PROFILE:-}"
 
-case "${NAV_STACK_CHASSIS:-}" in
-  m20) chassis=(astrall_driver:=false m20_driver:=true "m20_backend:=${NAV_STACK_M20_BACKEND:-native}") ;;
-  astrall) chassis=(astrall_driver:=true m20_driver:=false) ;;
-  *) echo '请在 /etc/orion/nav-stack.env 设置 NAV_STACK_CHASSIS=m20 或 astrall' >&2; exit 78 ;;
-esac
+if [ "${NAV_STACK_CHASSIS:-sentry}" != sentry ]; then
+  echo '此分支仅支持 sentry，请检查 /etc/orion/nav-stack.env' >&2
+  exit 78
+fi
 
 if [ ! -f "$profile" ] || [ ! -r "$profile" ]; then
   echo '请在 /etc/orion/nav-stack.env 设置可读的 NAV_STACK_PROFILE 标定文件路径' >&2
@@ -35,12 +34,12 @@ if [ "${NAV_STACK_RELOCALIZATION:-0}" = "1" ]; then
   if [ "${NAV_STACK_REQUIRE_RELOCALIZATION:-1}" != "0" ]; then
     relocalization_args+=(require_relocalization:=true)
   fi
-  # 先验 2D 占据图：优先 NAV_STACK_PRIOR_MAP_YAML，其次工作区里的选择文件
   prior_yaml="${NAV_STACK_PRIOR_MAP_YAML:-}"
-  if [ -z "$prior_yaml" ] && [ -s "$ws/PCD/prior_map_yaml.txt" ]; then
-    prior_yaml="$(head -n 1 "$ws/PCD/prior_map_yaml.txt")"
-  fi
-  if [ -n "$prior_yaml" ] && [ -r "$prior_yaml" ]; then
+  if [ -n "$prior_yaml" ]; then
+    if [ ! -f "$prior_yaml" ] || [ ! -r "$prior_yaml" ]; then
+      echo 'NAV_STACK_PRIOR_MAP_YAML 指定的地图不可读' >&2
+      exit 78
+    fi
     relocalization_args+=("prior_map_yaml:=$prior_yaml")
   fi
 fi
@@ -52,6 +51,5 @@ fi
 source "/opt/ros/$ros_distro/setup.bash"
 source "$ws/install/setup.bash"
 cd "$ws"
-exec ros2 launch bringup astrall_navigation.launch.py "profile:=$profile" \
-  "${chassis[@]}" "${relocalization_args[@]}" foxglove:=true \
-  "foxglove_port:=${FOXGLOVE_PORT:-8765}"
+exec ros2 launch bringup sentry_navigation.launch.py "profile:=$profile" \
+  "nav_record:=${NAV_STACK_RECORD:-false}" "${relocalization_args[@]}"

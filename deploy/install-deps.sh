@@ -8,7 +8,6 @@ set -euo pipefail
 ros_distro="${ROS_DISTRO:-jazzy}"
 mode=apply
 run_apt_update=1
-with_udev=0
 
 usage() {
   cat <<'EOF'
@@ -20,7 +19,6 @@ usage() {
 
 选项:
   --no-update     安装前不执行 apt-get update
-  --with-udev     下载并安装 D435i/realsense 的 udev 规则
   -h, --help      显示帮助
 
 环境变量:
@@ -33,7 +31,6 @@ for arg in "$@"; do
     --check) mode=check ;;
     --dry-run) mode=dry-run ;;
     --no-update) run_apt_update=0 ;;
-    --with-udev) with_udev=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "未知参数: $arg" >&2; usage >&2; exit 2 ;;
   esac
@@ -42,32 +39,26 @@ done
 deploy_dir="$(cd "$(dirname "$0")" && pwd)"
 
 apt_pkgs=(
+  "ros-${ros_distro}-rviz2"
+  "ros-${ros_distro}-ros-gz-bridge"
+  "ros-${ros_distro}-rosbag2-storage-mcap"
+  "ros-${ros_distro}-rosbag2-cpp"
+  "ros-${ros_distro}-rosbag2-py"
+  "ros-${ros_distro}-ackermann-msgs"
+  "python3-pyqt5"
+  "python3-scipy"
+  "python3-opencv"
   "ros-${ros_distro}-robot-state-publisher"
-  "ros-${ros_distro}-joint-state-publisher"
-  "ros-${ros_distro}-xacro"
   "ros-${ros_distro}-pcl-ros"
   "ros-${ros_distro}-pcl-conversions"
-  "ros-${ros_distro}-octomap-server"
-  "ros-${ros_distro}-octomap-rviz-plugins"
-  "ros-${ros_distro}-foxglove-bridge"
-  "ros-${ros_distro}-realsense2-camera"
   "ros-${ros_distro}-nav2-map-server"
   "ros-${ros_distro}-nav2-lifecycle-manager"
-  "ros-${ros_distro}-nav2-core"
-  "ros-${ros_distro}-nav2-util"
-  "ros-${ros_distro}-nav2-costmap-2d"
-  "ros-${ros_distro}-nav2-mppi-controller"
-  "ros-${ros_distro}-nav2-theta-star-planner"
   "ros-${ros_distro}-small-gicp-vendor"
   "ros-${ros_distro}-gz-sim-vendor"
   "ros-${ros_distro}-gz-plugin-vendor"
   "ros-${ros_distro}-gz-transport-vendor"
   "ros-${ros_distro}-gz-msgs-vendor"
   "libgtsam-dev"
-  "nlohmann-json3-dev"
-  "libpng-dev"
-  "zlib1g-dev"
-  "libssl-dev"
   "libboost-system-dev"
   "libyaml-cpp-dev"
   "libgtest-dev"
@@ -81,22 +72,9 @@ is_installed() {
   dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | grep '^ii' >/dev/null
 }
 
-# Docker CE already supplies both engine and CLI and conflicts with docker.io.
-if is_installed docker-ce && is_installed docker-ce-cli; then
-  apt_pkgs+=(docker-ce docker-ce-cli)
-else
-  apt_pkgs+=(docker.io)
-fi
-
 have_gtsam() {
   pkg-config --exists gtsam 2>/dev/null && return 0
   ldconfig -p 2>/dev/null | grep 'libgtsam\.so' >/dev/null
-}
-
-udev_rule_present() {
-  [ -f /etc/udev/rules.d/99-realsense-libusb.rules ] ||
-    [ -f /usr/lib/udev/rules.d/99-realsense-libusb.rules ] ||
-    [ -f /lib/udev/rules.d/99-realsense-libusb.rules ]
 }
 
 as_root() {
@@ -141,26 +119,11 @@ check_deps() {
     missing+=("ROS 2 $ros_distro（ros-${ros_distro}-ros-base）")
   fi
 
-  local dep
-  for dep in nlohmann_json libpng zlib openssl; do
-    if pkg-config --exists "$dep" 2>/dev/null; then
-      report_ok "pkg-config $dep $(pkg-config --modversion "$dep")"
-    else
-      report_miss "pkg-config $dep（导航编译需要）"
-      missing+=("$dep 开发包")
-    fi
-  done
   if [ -f /usr/include/boost/asio.hpp ]; then
     report_ok "boost/asio.hpp"
   else
     report_miss "boost/asio.hpp（libboost-system-dev）"
     missing+=("libboost-system-dev")
-  fi
-
-  if udev_rule_present; then
-    report_ok "realsense udev 规则"
-  else
-    report_warn "未安装 realsense udev 规则；接 D435i 时用 --with-udev"
   fi
 
   if [ "${#missing[@]}" -gt 0 ]; then
@@ -195,44 +158,10 @@ install_deps() {
     fi
   fi
 
-  if [ "$with_udev" -eq 1 ]; then
-    install_udev_rules
-  fi
 
   echo
   echo "下一步："
   echo "  just --justfile $deploy_dir/justfile build      # 构建 nav-ws"
-}
-
-install_udev_rules() {
-  local url="https://raw.githubusercontent.com/IntelRealSense/librealsense/master/scripts/99-realsense-libusb.rules"
-  local dest=/etc/udev/rules.d/99-realsense-libusb.rules
-  local tmp
-  tmp="$(mktemp)"
-  echo "+ 下载 realsense udev 规则 -> $dest"
-  if [ "$mode" = dry-run ]; then
-    echo "   [dry-run] curl -fsSL $url -o $tmp && install -m 0644 $tmp $dest && udevadm reload/trigger"
-    rm -f "$tmp"
-    return 0
-  fi
-  if ! command -v curl >/dev/null 2>&1; then
-    echo "未找到 curl，无法下载 udev 规则；请手动从 librealsense 仓库获取。" >&2
-    rm -f "$tmp"
-    return 1
-  fi
-  if ! curl -fsSL "$url" -o "$tmp"; then
-    echo "下载失败（网络受限）。手动步骤：" >&2
-    echo "  1. 从 librealsense 的 scripts/99-realsense-libusb.rules 取文件" >&2
-    echo "  2. sudo install -m 0644 99-realsense-libusb.rules $dest" >&2
-    echo "  3. sudo udevadm control --reload-rules && sudo udevadm trigger" >&2
-    rm -f "$tmp"
-    return 1
-  fi
-  as_root install -m 0644 "$tmp" "$dest"
-  rm -f "$tmp"
-  as_root udevadm control --reload-rules
-  as_root udevadm trigger
-  echo "已安装 udev 规则；重新插拔 D435i 生效。"
 }
 
 case "$mode" in

@@ -1,42 +1,44 @@
-# sentry 部署
+# RM 哨兵部署
 
-在 ORION 根目录运行以下命令。自检只检查依赖、脚本和单元渲染，不写入系统。
+在主仓库根目录执行。自检会检查依赖和脚本，并临时渲染 systemd 单元。
 
 ```bash
 just --justfile deploy/justfile check
 just --justfile deploy/justfile build
 ```
 
-在目标机上用 `just --justfile deploy/justfile install-systemd` 安装服务。安装会启用
-`nav-stack@用户.service` 开机启动。先确认底盘型号、急停与控制权配置。
-先验地图服务与 Lichtblick 可视化按需启动，分别使用 `prior-map-start` 和
-`lichtblick-start`。可视化通过 Foxglove 连接导航栈。
+## 真机启动配置
 
-从完整版本切换时，安装脚本不会清理旧服务。先用
-`sudo systemctl disable --now orion-web@$USER nav-web@$USER` 停用旧实例，
-确认没有其他部署依赖后移除对应旧模板和专用 sudoers 规则，再重新安装单元。
+导航服务使用 `/etc/orion/nav-stack.env`，通用 ROS 参数可写入 `/etc/orion/nav-ws.env`。
+先从 [哨兵模板](../nav-ws/robots/sentry/profile.example.yaml) 创建实测配置。
+服务调用 `sentry_navigation.launch.py`，默认在线建图。已配置底盘名时仅接受 `sentry`。
 
-### 先验地图重定位
+```dotenv
+NAV_STACK_PROFILE=/etc/orion/sentry.yaml
+NAV_STACK_RECORD=false
+```
 
-需要让导航栈以先验地图重定位模式启动时，在 `/etc/orion/nav-stack.env` 追加：
+复用赛场先验地图时追加以下配置。最后一行可省略，此时仍在线生成二维地图。
 
 ```dotenv
 NAV_STACK_RELOCALIZATION=1
-NAV_STACK_RELOCALIZATION_PARAMS=/home/kq/Projects/ORION/nav-ws/PCD/relocalization_indoor.yaml
+NAV_STACK_RELOCALIZATION_PARAMS=/etc/orion/relocalization.yaml
 NAV_STACK_REQUIRE_RELOCALIZATION=1
+NAV_STACK_PRIOR_MAP_YAML=/etc/orion/arena.yaml
 ```
 
+## 安装与回退
 
-修改后在安全停车状态下重启导航服务。删除上述覆盖项并重启可恢复在线建图。
+仅在目标机上安装。先确认机器人已停车且电控断使能，停止原导航与独立先验定位服务。
+旧版的独立可视化与先验地图服务不会由安装脚本自动清除。
+安装会启用 `nav-stack@用户.service` 开机自启，当前会话需手动启动。
 
-## 环境变量
+```bash
+just --justfile deploy/justfile install-systemd
+sudo systemctl start "nav-stack@$USER"
+journalctl -u "nav-stack@$USER" -f
+```
 
-导航栈使用 /etc/orion/nav-stack.env，可视化使用 /etc/orion/visualizer.env。
-
-| 变量 | 默认 | 所属单元 | 说明 |
-| --- | --- | --- | --- |
-| `LICHTBLICK_IMAGE` | `ghcr.io/lichtblick-suite/lichtblick:latest` | `orion-lichtblick` | 自托管 Lichtblick 容器镜像 |
-| `LICHTBLICK_BIND` / `LICHTBLICK_PORT` | `0.0.0.0` / `18092` | `orion-lichtblick` | Lichtblick 网页监听地址和主机端口 |
-| `FOXGLOVE_PORT` | `8765` | `nav-stack@`、`nav-prior-map@` | Foxglove bridge 端口 |
-| `NAV_PRIOR_MAP_DIR` | `$NAV_WS_DIR/PCD` | `nav-prior-map@` | 先验地图目录 |
-| `NAV_PRIOR_MAP_YAML` | `map_loops_cropped_1.yaml` | `nav-prior-map@` | 先验 2D 地图 |
+导航输出为 `/cmd_vel`，电控协议由外部桥接。先验证急停、速度方向与超时停车，详见
+[真机操作](../nav-ws/README.md)。回退前先断使能并执行
+`sudo systemctl disable --now "nav-stack@$USER"`，再恢复旧配置和服务。
