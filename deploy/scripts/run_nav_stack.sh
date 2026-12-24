@@ -31,9 +31,17 @@ if [ "${NAV_STACK_RELOCALIZATION:-0}" = "1" ]; then
     exit 78
   fi
   relocalization_args+=(relocalization:=true "relocalization_params_file:=$params")
+  auto_start=false
   if [ "${NAV_STACK_REQUIRE_RELOCALIZATION:-1}" != "0" ]; then
     relocalization_args+=(require_relocalization:=true)
+    auto_start=true
   fi
+  # Required map TF defaults to boot-time localization on dual-lidar robots.
+  auto_start="${NAV_STACK_DUAL_AUTO_START:-$auto_start}"
+  case "$auto_start" in
+    true|false) relocalization_args+=("dual_relocalization_auto_start:=$auto_start") ;;
+    *) echo 'NAV_STACK_DUAL_AUTO_START 只接受 true 或 false' >&2; exit 78 ;;
+  esac
   prior_yaml="${NAV_STACK_PRIOR_MAP_YAML:-}"
   if [ -n "$prior_yaml" ]; then
     if [ ! -f "$prior_yaml" ] || [ ! -r "$prior_yaml" ]; then
@@ -52,4 +60,5 @@ source "/opt/ros/$ros_distro/setup.bash"
 source "$ws/install/setup.bash"
 cd "$ws"
 exec ros2 launch bringup sentry_navigation.launch.py "profile:=$profile" \
+  "web:=${NAV_STACK_WEB:-false}" \
   "nav_record:=${NAV_STACK_RECORD:-false}" "${relocalization_args[@]}"

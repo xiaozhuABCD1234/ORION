@@ -28,6 +28,7 @@ check:
 
     echo "== deploy 文件完整性 =="
     for f in install-deps.sh install-systemd.sh justfile README.md \
+      lichtblick/{Caddyfile,Dockerfile,build.sh,docker-compose.yml,orion-sentry.layout.json,README.md,lichtblick-sentry-native-panel.patch} \
       scripts/run_nav_stack.sh \
       systemd/nav-stack@.service; do
       if [ -f "$deploy_dir/$f" ]; then
@@ -38,7 +39,7 @@ check:
     done
 
     for f in install-deps.sh install-systemd.sh \
-      scripts/run_nav_stack.sh; do
+      scripts/run_nav_stack.sh lichtblick/build.sh; do
       [ -f "$deploy_dir/$f" ] || continue
       if [ -x "$deploy_dir/$f" ]; then
         ok "$f 可执行"
@@ -48,7 +49,7 @@ check:
     done
 
     echo "== Shell 语法 =="
-    for f in "$deploy_dir"/*.sh "$deploy_dir"/scripts/*.sh; do
+    for f in "$deploy_dir"/*.sh "$deploy_dir"/scripts/*.sh "$deploy_dir"/lichtblick/*.sh; do
       [ -f "$f" ] || continue
       if bash -n "$f" 2>/dev/null; then
         ok "bash -n $(basename "$f")"
@@ -57,6 +58,32 @@ check:
         bash -n "$f" || true
       fi
     done
+
+    echo "== Lichtblick =="
+    if python3 - "$deploy_dir/lichtblick/orion-sentry.layout.json" <<'PY'
+    import json
+    import sys
+    with open(sys.argv[1], encoding="utf-8") as source:
+        layout = json.load(source)
+    panel = layout["configById"][layout["layout"]]
+    if not (layout["layout"].startswith("3D!") and panel["scene"]["meshUpAxis"] == "z_up"
+            and panel["topics"]["/robot_description"]["visible"]
+            and panel["scene"]["transforms"]["enablePreloading"]
+            and panel["publish"]["type"] == "pose" and panel["publish"]["poseTopic"] == "/goal_pose"):
+        sys.exit("请检查哨兵模型轴向、可见性和目标工具配置")
+    PY
+    then
+      ok "哨兵布局、模型轴向和目标工具"
+    else
+      bad "哨兵布局 JSON 无效"
+    fi
+    if ! docker compose version >/dev/null 2>&1; then
+      note "未安装 Docker Compose，跳过 Web 容器配置检查"
+    elif docker compose -f "$deploy_dir/lichtblick/docker-compose.yml" config --quiet; then
+      ok "docker compose config"
+    else
+      bad "Lichtblick 容器配置无效"
+    fi
 
     echo "== systemd 单元 =="
     if render_out="$("$deploy_dir/install-systemd.sh" --dry-run 2>&1)"; then

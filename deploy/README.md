@@ -16,7 +16,11 @@ just --justfile deploy/justfile build
 ```dotenv
 NAV_STACK_PROFILE=/etc/orion/sentry.yaml
 NAV_STACK_RECORD=false
+NAV_STACK_WEB=false
 ```
+
+需要浏览器调试时，按 [Lichtblick 部署说明](lichtblick/README.md) 启动页面并将
+`NAV_STACK_WEB` 设为 `true`。导航服务重启后才会监听 8765。仅在可信局域网启用，浏览器可下发导航目标。
 
 复用赛场先验地图时追加以下配置。最后一行可省略，此时仍在线生成二维地图。
 
@@ -25,6 +29,14 @@ NAV_STACK_RELOCALIZATION=1
 NAV_STACK_RELOCALIZATION_PARAMS=/etc/orion/relocalization.yaml
 NAV_STACK_REQUIRE_RELOCALIZATION=1
 NAV_STACK_PRIOR_MAP_YAML=/etc/orion/arena.yaml
+```
+
+启用先验定位且要求定位成功后才发布地图 TF 时，双雷达服务默认在启动后自动发起一次定位。
+单雷达仍遵循重定位 YAML 的 `map.auto_start`。双雷达可用 `NAV_STACK_DUAL_AUTO_START=true`
+或 `false` 显式覆盖。选择手动触发时，请在同一 ROS 域运行以下命令，定位成功前导航会等待。
+
+```bash
+ros2 service call /relocalization/trigger std_srvs/srv/Trigger "{}"
 ```
 
 ## 安装与回退
@@ -39,6 +51,8 @@ sudo systemctl start "nav-stack@$USER"
 journalctl -u "nav-stack@$USER" -f
 ```
 
-导航输出为 `/cmd_vel`，电控协议由外部桥接。先验证急停、速度方向与超时停车，详见
+导航服务默认只输出 `/cmd_vel`，串口保持关闭。可在同一 ROS 域单独启动
+[sentry_hardware](../nav-ws/src/sentry_hardware/README.md)，与已有电控桥接二选一。
+先验证急停、速度方向与超时停车，详见
 [真机操作](../nav-ws/README.md)。回退前先断使能并执行
 `sudo systemctl disable --now "nav-stack@$USER"`，再恢复旧配置和服务。

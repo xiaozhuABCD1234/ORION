@@ -1,0 +1,20 @@
+name: orion-sentry-web
+services:
+  lichtblick:
+    image: orion-lichtblick:1.32.1-sentry-native
+    pull_policy: never
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./orion-sentry.layout.json:/src/orion-sentry.layout.json:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    # Upstream touches its default layout before embedding it into index.html.
+    # Copy inside the container so the repository stays read-only.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir -p /lichtblick
+        cp /src/orion-sentry.layout.json /lichtblick/default-layout.json
+        exec /bin/sh /entrypoint.sh caddy run --config /etc/caddy/Caddyfile
+    restart: unless-stopped

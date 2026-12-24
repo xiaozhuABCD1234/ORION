@@ -37,8 +37,14 @@ for arg in "$@"; do
 done
 
 deploy_dir="$(cd "$(dirname "$0")" && pwd)"
+ws="${NAV_WS_DIR:-$(dirname "$deploy_dir")/nav-ws}"
+bridge_pkg="ros-${ros_distro}-foxglove-bridge"
+bridge_local="$ws/.deps/foxglove-3.7.1"
 
 apt_pkgs=(
+  "$bridge_pkg"
+  "ros-${ros_distro}-tf2-ros-py"
+  "ros-${ros_distro}-tf2-geometry-msgs"
   "ros-${ros_distro}-rviz2"
   "ros-${ros_distro}-ros-gz-bridge"
   "ros-${ros_distro}-rosbag2-storage-mcap"
@@ -63,9 +69,48 @@ apt_pkgs=(
   "libyaml-cpp-dev"
   "libgtest-dev"
   "pkg-config"
+  "curl"
   "git-lfs"
   "just"
 )
+
+# 3.6.x 接受 client_topic_whitelist 参数但不执行检查。旧版 Jazzy 镜像站
+# 尚未同步时只在本工作区解包已校验的 ROS 构建，不切换整机的 apt 源。
+have_bridge() {
+  local version
+  version="$(dpkg-query -W -f='${Version}' "$bridge_pkg" 2>/dev/null || true)"
+  if is_installed "$bridge_pkg" && dpkg --compare-versions "$version" ge 3.7.0; then
+    return 0
+  fi
+  [ -x "$bridge_local/opt/ros/$ros_distro/lib/foxglove_bridge/foxglove_bridge" ]
+}
+
+ensure_bridge() {
+  have_bridge && return 0
+  local arch filename sha tmp
+  arch="$(dpkg --print-architecture)"
+  case "$ros_distro:$arch" in
+    jazzy:amd64)
+      filename=ros-jazzy-foxglove-bridge_3.7.1-1noble.20261216.041145_amd64.deb
+      sha=ae1cc29e588434fcc4df98be7c52d63536429846a05f3765fece8c10c1af25b1 ;;
+    jazzy:arm64)
+      filename=ros-jazzy-foxglove-bridge_3.7.1-1noble.20261217.051532_arm64.deb
+      sha=665bd153065a193c6098d99ce02c4ea7db1e179f585420d9d977a15e9c9f37af ;;
+    *) echo "Web 需要 $bridge_pkg >= 3.7.0" >&2; return 1 ;;
+  esac
+  echo "系统 Bridge 低于 3.7.0 时，安装工作区依赖 $filename"
+  [ "$mode" != dry-run ] || return 0
+  mkdir -p "$ws/.deps"
+  tmp="$(mktemp -d "$ws/.deps/bridge.XXXXXXXX")"
+  (
+    trap 'rm -rf "$tmp"' EXIT
+    curl --fail --location --retry 2 --max-time 120 -o "$tmp/bridge.deb" \
+      "https://repo.ros2.org/ubuntu/testing/pool/main/r/$bridge_pkg/$filename"
+    echo "$sha  $tmp/bridge.deb" | sha256sum --check
+    dpkg-deb -x "$tmp/bridge.deb" "$tmp/package"
+    mv -T "$tmp/package" "$bridge_local"
+  )
+}
 
 is_installed() {
   # grep 读到底再退出，避免 pipefail 下生产者收到 SIGPIPE 导致误判
@@ -106,6 +151,12 @@ check_deps() {
   done
 
   echo "== 构建与运行时组件 =="
+  if have_bridge; then
+    report_ok "foxglove_bridge >= 3.7.0（系统或哨兵工作区）"
+  else
+    report_miss "需要 foxglove_bridge >= 3.7.0 才能限制浏览器发布"
+    missing+=("foxglove_bridge >= 3.7.0")
+  fi
   if have_gtsam; then
     report_ok "GTSAM（pkg-config 或 ldconfig 可见）"
   else
@@ -158,7 +209,7 @@ install_deps() {
     fi
   fi
 
-
+  ensure_bridge
   echo
   echo "下一步："
   echo "  just --justfile $deploy_dir/justfile build      # 构建 nav-ws"

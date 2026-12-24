@@ -1,0 +1,13 @@
+:8080 {
+	root * /src
+	# Let the native player restore one layout at startup. Loading a remote
+	# layout on every connection can replace an already running 3D panel.
+	@home {
+		path /
+		not query ds=* layoutUrl=* layout=*
+	}
+	redir @home /?ds=foxglove-websocket&ds.url=ws://{host}:8765/ 302
+	header / Cache-Control "no-cache"
+	header /orion-sentry.layout.json Cache-Control "no-cache"
+	file_server
+}

@@ -1,0 +1,88 @@
+{
+  "layout": "3D!sentry",
+  "configById": {
+    "3D!sentry": {
+      "followTf": "base_footprint",
+      "followMode": "follow-position",
+      "cameraState": {
+        "perspective": false,
+        "distance": 12,
+        "phi": 0,
+        "thetaOffset": 0,
+        "targetOffset": [0, 0, 0]
+      },
+      "scene": {
+        "backgroundColor": "#141414",
+        "meshUpAxis": "z_up",
+        "transforms": { "showLabel": false, "enablePreloading": true }
+      },
+      "transforms": {
+        "frame:": { "visible": false },
+        "frame:map": { "visible": false },
+        "frame:camera_init": { "visible": false },
+        "frame:camera_init_second": { "visible": false },
+        "frame:body": { "visible": false },
+        "frame:body_second": { "visible": false },
+        "frame:odom": { "visible": false },
+        "frame:base_footprint": { "visible": false },
+        "frame:base_link": { "visible": false },
+        "frame:yaw_link": { "visible": false },
+        "frame:pitch_link": { "visible": false },
+        "frame:pitch_drive_link": { "visible": false },
+        "frame:pitch_rod_link": { "visible": false },
+        "frame:wheel_front_left_link": { "visible": false },
+        "frame:wheel_front_right_link": { "visible": false },
+        "frame:wheel_rear_left_link": { "visible": false },
+        "frame:wheel_rear_right_link": { "visible": false },
+        "frame:lidar_link": { "visible": false },
+        "frame:lidar_second_link": { "visible": false },
+        "frame:imu_frame": { "visible": false },
+        "frame:livox_frame": { "visible": false }
+      },
+      "topics": {
+        "/robot_description": { "visible": true, "displayMode": "visual" },
+        "/robot_footprint": { "visible": false },
+        "/occupancy_map_2d/map": { "visible": true, "colorMode": "map", "alpha": 0.7 },
+        "/local_costmap/costmap": { "visible": true, "colorMode": "costmap", "alpha": 0.6 },
+        "/costmap_2d/obstacle_grid": { "visible": false, "colorMode": "map", "alpha": 0.8 },
+        "/planner/path": {
+          "visible": true, "type": "line", "lineWidth": 0.08,
+          "gradient": ["#ffc83c", "#ffc83c"]
+        },
+        "/planner/path_raw": {
+          "visible": false, "type": "line", "lineWidth": 0.04,
+          "gradient": ["#78ffaa", "#78ffaa"]
+        },
+        "/planner/path/raw": {
+          "visible": false, "type": "line", "lineWidth": 0.04,
+          "gradient": ["#78ffaa", "#78ffaa"]
+        },
+        "/planner/local_markers": { "visible": true },
+        "/planner/dynamic_points": {
+          "visible": true, "pointSize": 5, "colorMode": "flat", "flatColor": "#ff4132"
+        },
+        "/planner/dynamic_predictions": { "visible": true },
+        "/backend/map_points": {
+          "visible": true, "pointSize": 1, "colorMode": "colormap",
+          "colorField": "z", "colorMap": "turbo"
+        },
+        "/backend/path": {
+          "visible": true, "type": "line", "lineWidth": 0.03,
+          "gradient": ["#50ff78", "#50ff78"]
+        },
+        "/backend/loop_markers": { "visible": false },
+        "/esdf/local/points": { "visible": false, "colorMode": "colormap", "colorField": "intensity" },
+        "/esdf/global/points": { "visible": false, "colorMode": "colormap", "colorField": "intensity" },
+        "/ground_segmentation/ground": { "visible": false, "colorMode": "flat", "flatColor": "#3ce678" },
+        "/ground_segmentation/nonground": { "visible": false, "colorMode": "flat", "flatColor": "#288cff" },
+        "/cloud_registered_body": { "visible": false },
+        "/cloud_registered_body_merged": { "visible": false }
+      },
+      "layers": {},
+      "publish": { "type": "pose", "poseTopic": "/goal_pose" }
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 }
+}

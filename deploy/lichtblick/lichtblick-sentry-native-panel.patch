@@ -1,0 +1,610 @@
+diff --git a/packages/suite-base/src/components/PanelExtensionAdapter/PanelExtensionAdapter.tsx b/packages/suite-base/src/components/PanelExtensionAdapter/PanelExtensionAdapter.tsx
+index 6f27977..c628b49 100644
+--- a/packages/suite-base/src/components/PanelExtensionAdapter/PanelExtensionAdapter.tsx
++++ b/packages/suite-base/src/components/PanelExtensionAdapter/PanelExtensionAdapter.tsx
+@@ -899,6 +899,7 @@ function PanelExtensionAdapter(
+       }
+       isPanelInitializedRef.current = false;
+       panelElement.remove();
++      advertisementsRef.current.clear();
+       getMessagePipelineContext().setSubscriptions(panelId, []);
+       getMessagePipelineContext().setPublishers(panelId, []);
+     };
+diff --git a/packages/suite-base/src/panels/ThreeDeeRender/Renderer.test.ts b/packages/suite-base/src/panels/ThreeDeeRender/Renderer.test.ts
+index 5083317..2c32185 100644
+--- a/packages/suite-base/src/panels/ThreeDeeRender/Renderer.test.ts
++++ b/packages/suite-base/src/panels/ThreeDeeRender/Renderer.test.ts
+@@ -233,6 +233,25 @@ describe("3D Renderer", () => {
+     (console.warn as jest.Mock).mockClear();
+   });
+ 
++  it("distinguishes a position click from a dragged heading, including east", () => {
++    const renderer = new Renderer({ ...defaultRendererProps, canvas });
++    const tool = renderer.publishClickTool;
++    tool.positionOnClick = true;
++    tool.setPublishClickType("pose");
++    const submit = jest.fn();
++    tool.addEventListener("foxglove.publish-submit", submit);
++    for (const dx of [1, 12]) {
++      tool.start();
++      const start = new THREE.Vector3(1, 2, 0);
++      renderer.input.emit("mousedown", new THREE.Vector2(), start, new MouseEvent("mousedown"));
++      renderer.input.emit("mouseup", new THREE.Vector2(dx, 0), new THREE.Vector3(2, 2, 0), new MouseEvent("mouseup"));
++      expect(tool.state).toBe("idle");
++    }
++    expect(submit.mock.calls.map(([event]) => event.publishClickType)).toEqual(["point", "pose"]);
++    expect(submit.mock.calls[0]?.[0].point).toEqual({ x: 1, y: 2, z: 0 });
++    renderer.dispose();
++  });
++
+   it("constructs a renderer without error", () => {
+     expect(() => new Renderer({ ...defaultRendererProps, canvas })).not.toThrow();
+   });
+@@ -1899,6 +1918,25 @@ describe("Renderer.handleAllFramesMessages behavior", () => {
+     (console.warn as jest.Mock).mockClear();
+   });
+ 
++  it("distinguishes a position click from a dragged heading, including east", () => {
++    const renderer = new Renderer({ ...defaultRendererProps, canvas });
++    const tool = renderer.publishClickTool;
++    tool.positionOnClick = true;
++    tool.setPublishClickType("pose");
++    const submit = jest.fn();
++    tool.addEventListener("foxglove.publish-submit", submit);
++    for (const dx of [1, 12]) {
++      tool.start();
++      const start = new THREE.Vector3(1, 2, 0);
++      renderer.input.emit("mousedown", new THREE.Vector2(), start, new MouseEvent("mousedown"));
++      renderer.input.emit("mouseup", new THREE.Vector2(dx, 0), new THREE.Vector3(2, 2, 0), new MouseEvent("mouseup"));
++      expect(tool.state).toBe("idle");
++    }
++    expect(submit.mock.calls.map(([event]) => event.publishClickType)).toEqual(["point", "pose"]);
++    expect(submit.mock.calls[0]?.[0].point).toEqual({ x: 1, y: 2, z: 0 });
++    renderer.dispose();
++  });
++
+   it("constructs a renderer without error", () => {
+     expect(() => new Renderer(rendererArgs)).not.toThrow();
+   });
+diff --git a/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.test.tsx b/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.test.tsx
+index 0ba2cb2..bcf6106 100644
+--- a/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.test.tsx
++++ b/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.test.tsx
+@@ -357,6 +357,32 @@ describe("ThreeDeeRender", () => {
+     expect(rendererCall?.customCameraModels).toBe(customCameraModels);
+   });
+ 
++  it("keeps the selected publish topic advertised when unmounting", () => {
++    const context = createMockContext({
++      initialState: {
++        publish: {
++          type: "pose",
++          poseTopic: "/goal_pose",
++        },
++      },
++    });
++    const props = setup(undefined, context);
++
++    const { unmount } = render(<ThreeDeeRender {...props} />);
++    expect(context.advertise).toHaveBeenCalledWith(
++      "/goal_pose",
++      "geometry_msgs/PoseStamped",
++      expect.anything(),
++    );
++
++    unmount();
++
++    // The panel adapter clears this panel's publications on teardown. The 3D panel must not
++    // unadvertise here: the old React root is unmounted in a microtask, so its cleanup can run
++    // after a replacement panel has advertised the same topic.
++    expect(context.unadvertise).not.toHaveBeenCalled();
++  });
++
+   describe("seek render barrier", () => {
+     function deferred<T>() {
+       let resolve!: (value: T | PromiseLike<T>) => void;
+@@ -1187,7 +1213,7 @@ describe("ThreeDeeRender", () => {
+         RenderStateBuilder.topic({ name: "/tf", schemaName: "tf2_msgs/TFMessage" }),
+         RenderStateBuilder.topic({ name: "/other", schemaName: "std_msgs/String" }),
+       ];
+-      const mockContext = createMockContext();
++      const mockContext = createMockContext({ seekPlayback: jest.fn() });
+       const props = setup({}, mockContext);
+ 
+       render(<ThreeDeeRender {...props} />);
+diff --git a/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.tsx b/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.tsx
+index 426b720..939f657 100644
+--- a/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.tsx
++++ b/packages/suite-base/src/panels/ThreeDeeRender/ThreeDeeRender.tsx
+@@ -388,11 +388,14 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+     [topics],
+   );
+   const isPreloadingEnabled = config.scene.transforms?.enablePreloading === true;
++  // A live WebSocket source has no playback range to preload. Showing the playback-only hint on
++  // that source makes the user chase a setting which cannot improve the live connection.
++  const supportsTransformPreloading = context.seekPlayback != undefined;
+   useEffect(() => {
+     // Surface an informational alert whenever there's a transform topic
+     setPanelAlert?.(
+       "transform-preload",
+-      hasTransformTopics && !isPreloadingEnabled
++      hasTransformTopics && supportsTransformPreloading && !isPreloadingEnabled
+         ? {
+             severity: "info",
+             message: t("transformPreloadAlert"),
+@@ -400,7 +403,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+           }
+         : undefined,
+     );
+-  }, [hasTransformTopics, isPreloadingEnabled, setPanelAlert, t]);
++  }, [hasTransformTopics, isPreloadingEnabled, setPanelAlert, supportsTransformPreloading, t]);
+ 
+   // Tell the renderer if we are connected to a ROS data source
+   useEffect(() => {
+@@ -880,21 +883,50 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+     };
+   }, [config.publish.poseTopic, config.publish.pointTopic, config.publish.poseEstimateTopic]);
+ 
++  const advertisedPublishTopic = useRef<string | undefined>(undefined);
++  const sentryGoal = config.publish.type === "pose" && publishTopics.goal === "/goal_pose";
++  useEffect(() => {
++    if (renderer) {
++      renderer.publishClickTool.positionOnClick = sentryGoal;
++    }
++  }, [renderer, sentryGoal]);
++  const pointAdvertised = useRef(false);
++
+   useEffect(() => {
+     const datatypes =
+       context.dataSourceProfile === "ros2" ? PublishRos2Datatypes : PublishRos1Datatypes;
+-    context.advertise?.(publishTopics.goal, "geometry_msgs/PoseStamped", { datatypes });
+-    context.advertise?.(publishTopics.point, "geometry_msgs/PointStamped", { datatypes });
+-    context.advertise?.(publishTopics.pose, "geometry_msgs/PoseWithCovarianceStamped", {
+-      datatypes,
+-    });
+-
+-    return () => {
+-      context.unadvertise?.(publishTopics.goal);
+-      context.unadvertise?.(publishTopics.point);
+-      context.unadvertise?.(publishTopics.pose);
+-    };
+-  }, [publishTopics, context, context.dataSourceProfile]);
++    const publication =
++      config.publish.type === "point"
++        ? {
++            topic: publishTopics.point,
++            schemaName: "geometry_msgs/PointStamped",
++          }
++        : config.publish.type === "pose_estimate"
++          ? {
++              topic: publishTopics.pose,
++              schemaName: "geometry_msgs/PoseWithCovarianceStamped",
++            }
++          : {
++              topic: publishTopics.goal,
++              schemaName: "geometry_msgs/PoseStamped",
++            };
++    // The panel adapter clears this panel's publications when the panel unmounts. Do not
++    // unadvertise in this effect's cleanup: createSyncRoot unmounts the old React root in a
++    // microtask, so the cleanup can run after the replacement panel has advertised and would
++    // otherwise remove the replacement's publication.
++    const previousTopic = advertisedPublishTopic.current;
++    context.advertise?.(publication.topic, publication.schemaName, { datatypes });
++    if (sentryGoal) {
++      context.advertise?.("/goal_point", "geometry_msgs/PointStamped", { datatypes });
++    } else if (pointAdvertised.current) {
++      context.unadvertise?.("/goal_point");
++    }
++    pointAdvertised.current = sentryGoal;
++    advertisedPublishTopic.current = publication.topic;
++    if (previousTopic != undefined && previousTopic !== publication.topic) {
++      context.unadvertise?.(previousTopic);
++    }
++  }, [config.publish.type, publishTopics, context, context.dataSourceProfile, sentryGoal]);
+ 
+   const latestPublishConfig = useLatest(config.publish);
+ 
+@@ -905,15 +937,17 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+     const onSubmit = (event: PublishClickEventMap["foxglove.publish-submit"]) => {
+       const frameId = renderer?.followFrameId;
+       if (frameId == undefined) {
+-        log.warn("Unable to publish, renderFrameId is not set");
++        displayTemporaryError(
++          "Unable to publish the goal because no transform to the display frame is available",
++        );
+         return;
+       }
+       if (!context.publish) {
+-        log.error("Data source does not support publishing");
++        displayTemporaryError("This data source does not support publishing");
+         return;
+       }
+       if (context.dataSourceProfile !== "ros1" && context.dataSourceProfile !== "ros2") {
+-        log.warn("Publishing is only supported in ros1 and ros2");
++        displayTemporaryError("Publishing is only supported for ROS 1 and ROS 2 data sources");
+         return;
+       }
+ 
+@@ -921,7 +955,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+         switch (event.publishClickType) {
+           case "point": {
+             const message = makePointMessage(event.point, frameId);
+-            context.publish(publishTopics.point, message);
++            context.publish(sentryGoal ? "/goal_point" : publishTopics.point, message);
+             break;
+           }
+           case "pose": {
+@@ -942,7 +976,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+           }
+         }
+       } catch (error) {
+-        log.info(error);
++        displayTemporaryError(error instanceof Error ? error.message : String(error));
+       }
+     };
+     const onEnd = () => {
+@@ -960,6 +994,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
+     context,
+     latestPublishConfig,
+     publishTopics,
++    sentryGoal,
+     renderer?.followFrameId,
+     renderer?.publishClickTool,
+   ]);
+diff --git a/packages/suite-base/src/panels/ThreeDeeRender/renderables/CameraStateSettings.ts b/packages/suite-base/src/panels/ThreeDeeRender/renderables/CameraStateSettings.ts
+index 749545f..59e2c8e 100644
+--- a/packages/suite-base/src/panels/ThreeDeeRender/renderables/CameraStateSettings.ts
++++ b/packages/suite-base/src/panels/ThreeDeeRender/renderables/CameraStateSettings.ts
+@@ -115,6 +115,8 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
+     this.#aspect = aspect;
+     this.#controls.keys = DEFAULT_ORBIT_CONTROLS_CONFIG.keys;
+     this.#controls.listenToKeyEvents(canvas);
++    renderer.publishClickTool.addEventListener("foxglove.publish-start", this.#handlePublishStart);
++    renderer.publishClickTool.addEventListener("foxglove.publish-end", this.#handlePublishEnd);
+   }
+ 
+   public override dispose(): void {
+@@ -127,10 +129,29 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
+     this.renderer.settings.errors.off("update", this.#handleErrorChange);
+     this.renderer.settings.errors.off("clear", this.#handleErrorChange);
+     this.renderer.settings.errors.off("remove", this.#handleErrorChange);
++    this.renderer.publishClickTool.removeEventListener(
++      "foxglove.publish-start",
++      this.#handlePublishStart,
++    );
++    this.renderer.publishClickTool.removeEventListener(
++      "foxglove.publish-end",
++      this.#handlePublishEnd,
++    );
++    this.#controls.dispose();
+ 
+     super.dispose();
+   }
+ 
++  #handlePublishStart = () => {
++    // OrbitControls also listens to the canvas. Disable it for the duration of a publish gesture
++    // so a pose drag cannot turn into a camera pan.
++    this.#controls.enabled = false;
++  };
++
++  #handlePublishEnd = () => {
++    this.#controls.enabled = true;
++  };
++
+   public override settingsNodes(): SettingsTreeEntry[] {
+     return [this.#cameraSettingsNode(), this.#frameSettingsNode()];
+   }
+diff --git a/packages/suite-base/src/panels/ThreeDeeRender/renderables/PublishClickTool.ts b/packages/suite-base/src/panels/ThreeDeeRender/renderables/PublishClickTool.ts
+index 57aad28..8bd16a3 100644
+--- a/packages/suite-base/src/panels/ThreeDeeRender/renderables/PublishClickTool.ts
++++ b/packages/suite-base/src/panels/ThreeDeeRender/renderables/PublishClickTool.ts
+@@ -17,6 +17,7 @@ import { makePose, Point, Pose } from "../transforms/geometry";
+ 
+ const UNIT_X = new THREE.Vector3(1, 0, 0);
+ const tempVec3 = new THREE.Vector3();
++const DRAG_THRESHOLD_PX = 4;
+ export type PublishClickType = "pose_estimate" | "pose" | "point";
+ 
+ export type PublishClickState = "idle" | "place-first-point" | "place-second-point";
+@@ -75,10 +76,14 @@ export class PublishClickTool extends SceneExtension<Renderable, PublishClickEve
+   #arrow: RenderableArrow;
+ 
+   public publishClickType: PublishClickType = "point";
++  public positionOnClick = false;
+   public state: PublishClickState = "idle";
+ 
+   #point1?: THREE.Vector3;
+   #point2?: THREE.Vector3;
++  #dragStart?: THREE.Vector2;
++  #dragging = false;
++  #ignoreNextClick = false;
+ 
+   public constructor(renderer: IRenderer) {
+     super("foxglove.PublishClickTool", renderer);
+@@ -105,6 +110,8 @@ export class PublishClickTool extends SceneExtension<Renderable, PublishClickEve
+     this.#arrow.dispose();
+     this.#sphere.dispose();
+     this.renderer.input.removeListener("click", this.#handleClick);
++    this.renderer.input.removeListener("mousedown", this.#handleMouseDown);
++    this.renderer.input.removeListener("mouseup", this.#handleMouseUp);
+     this.renderer.input.removeListener("mousemove", this.#handleMouseMove);
+   }
+ 
+@@ -127,12 +134,19 @@ export class PublishClickTool extends SceneExtension<Renderable, PublishClickEve
+     switch (state) {
+       case "idle":
+         this.#point1 = this.#point2 = undefined;
++        this.#dragStart = undefined;
++        this.#dragging = false;
++        this.#ignoreNextClick = false;
+         this.renderer.input.removeListener("click", this.#handleClick);
++        this.renderer.input.removeListener("mousedown", this.#handleMouseDown);
++        this.renderer.input.removeListener("mouseup", this.#handleMouseUp);
+         this.renderer.input.removeListener("mousemove", this.#handleMouseMove);
+         this.dispatchEvent({ type: "foxglove.publish-end" });
+         break;
+       case "place-first-point":
+         this.renderer.input.addListener("click", this.#handleClick);
++        this.renderer.input.addListener("mousedown", this.#handleMouseDown);
++        this.renderer.input.addListener("mouseup", this.#handleMouseUp);
+         this.renderer.input.addListener("mousemove", this.#handleMouseMove);
+         this.dispatchEvent({ type: "foxglove.publish-start" });
+         break;
+@@ -143,7 +157,7 @@ export class PublishClickTool extends SceneExtension<Renderable, PublishClickEve
+   }
+ 
+   #handleMouseMove = (
+-    _cursorCoords: THREE.Vector2,
++    cursorCoords: THREE.Vector2,
+     worldSpaceCursorCoords: THREE.Vector3 | undefined,
+     _event: MouseEvent,
+   ) => {
+@@ -158,16 +172,80 @@ export class PublishClickTool extends SceneExtension<Renderable, PublishClickEve
+         break;
+       case "place-second-point":
+         (this.#point2 ??= new THREE.Vector3()).copy(worldSpaceCursorCoords);
++        if (this.#dragStart && this.#dragStart.distanceTo(cursorCoords) >= DRAG_THRESHOLD_PX) {
++          this.#dragging = true;
++        }
+         break;
+     }
+     this.#render();
+   };
+ 
++  #handleMouseDown = (
++    cursorCoords: THREE.Vector2,
++    worldSpaceCursorCoords: THREE.Vector3 | undefined,
++    event: MouseEvent,
++  ) => {
++    if (event.button !== 0 || !worldSpaceCursorCoords || this.state !== "place-first-point") {
++      return;
++    }
++    if (this.publishClickType === "point") {
++      return;
++    }
++
++    // The sentry goal tool distinguishes a point from an explicitly dragged heading.
++    this.#point1 = worldSpaceCursorCoords.clone();
++    this.#point2 = worldSpaceCursorCoords.clone();
++    this.#dragStart = cursorCoords.clone();
++    this.#dragging = false;
++    this.#ignoreNextClick = true;
++    this.#setState("place-second-point");
++    this.#render();
++  };
++
++  #handleMouseUp = (
++    cursorCoords: THREE.Vector2,
++    worldSpaceCursorCoords: THREE.Vector3 | undefined,
++    event: MouseEvent,
++  ) => {
++    if (event.button !== 0 || this.state !== "place-second-point") {
++      return;
++    }
++    if (worldSpaceCursorCoords) {
++      (this.#point2 ??= new THREE.Vector3()).copy(worldSpaceCursorCoords);
++    }
++    if (this.#dragStart && this.positionOnClick && this.publishClickType === "pose") {
++      const start = this.#point1;
++      if (worldSpaceCursorCoords && start) {
++        if (this.#dragStart.distanceTo(cursorCoords) >= DRAG_THRESHOLD_PX) {
++          this.#submitPose();
++        } else if (!this.#dragging) {
++          this.dispatchEvent({
++            type: "foxglove.publish-submit",
++            publishClickType: "point",
++            point: { x: start.x, y: start.y, z: start.z },
++          });
++        }
++      }
++      this.#setState("idle");
++      return;
++    }
++    this.#dragStart = undefined;
++    if (this.#dragging) {
++      this.#submitPose();
++      this.#setState("idle");
++    }
++    this.#render();
++  };
++
+   #handleClick = (
+     _cursorCoords: THREE.Vector2,
+     worldSpaceCursorCoords: THREE.Vector3 | undefined,
+     _event: MouseEvent,
+   ) => {
++    if (this.#ignoreNextClick) {
++      this.#ignoreNextClick = false;
++      return;
++    }
+     if (!worldSpaceCursorCoords) {
+       return;
+     }
+@@ -190,27 +268,33 @@ export class PublishClickTool extends SceneExtension<Renderable, PublishClickEve
+         break;
+       case "place-second-point":
+         this.#point2 = worldSpaceCursorCoords.clone();
+-        if (this.#point1 && this.publishClickType !== "point") {
+-          const p = this.#point1.clone();
+-          const q = new THREE.Quaternion().setFromUnitVectors(
+-            UNIT_X,
+-            tempVec3.subVectors(this.#point2, this.#point1).normalize(),
+-          );
+-          this.dispatchEvent({
+-            type: "foxglove.publish-submit",
+-            publishClickType: this.publishClickType,
+-            pose: {
+-              position: { x: p.x, y: p.y, z: p.z },
+-              orientation: { x: q.x, y: q.y, z: q.z, w: q.w },
+-            },
+-          });
+-        }
++        this.#submitPose();
+         this.#setState("idle");
+         break;
+     }
+     this.#render();
+   };
+ 
++  #submitPose(): void {
++    if (!this.#point1 || !this.#point2 || this.publishClickType === "point") {
++      return;
++    }
++    const p = this.#point1.clone();
++    const direction = tempVec3.subVectors(this.#point2, this.#point1);
++    const q =
++      direction.lengthSq() > 1e-12
++        ? new THREE.Quaternion().setFromUnitVectors(UNIT_X, direction.normalize())
++        : new THREE.Quaternion();
++    this.dispatchEvent({
++      type: "foxglove.publish-submit",
++      publishClickType: this.publishClickType,
++      pose: {
++        position: { x: p.x, y: p.y, z: p.z },
++        orientation: { x: q.x, y: q.y, z: q.z, w: q.w },
++      },
++    });
++  }
++
+   #render() {
+     if (this.publishClickType === "point") {
+       this.#arrow.visible = false;
+diff --git a/packages/suite-base/src/players/FoxgloveWebSocketPlayer/index.ts b/packages/suite-base/src/players/FoxgloveWebSocketPlayer/index.ts
+index a27804c..8995808 100644
+--- a/packages/suite-base/src/players/FoxgloveWebSocketPlayer/index.ts
++++ b/packages/suite-base/src/players/FoxgloveWebSocketPlayer/index.ts
+@@ -101,6 +101,11 @@ export default class FoxgloveWebSocketPlayer implements Player {
+   #topics?: Topic[]; // Topics as published by the WebSocket.
+   #topicsStats = new Map<string, TopicStats>(); // Topic names to topic statistics.
+   #datatypes: MessageDefinitionMap = new Map(); // Datatypes as published by the WebSocket.
++  // Common ROS definitions let a live source publish immediately, but the server's definitions
++  // are authoritative. Keep the two sets separate so a Jazzy-vs-Humble constant difference is
++  // replaced once without suppressing a real schema change later in the same session.
++  #fallbackDatatypeNames = new Set<string>();
++  #authoritativeDatatypeNames = new Set<string>();
+   #parsedMessages: MessageEvent[] = []; // Queue of messages that we'll send in next _emitState() call.
+   #parsedMessagesBytes: number = 0;
+   #receivedBytes: number = 0;
+@@ -223,6 +228,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
+       this.#subscribedTopics = undefined;
+       this.#advertisedServices = undefined;
+       this.#datatypes = new Map();
++      this.#fallbackDatatypeNames.clear();
++      this.#authoritativeDatatypeNames.clear();
+       this.#parameters = new Map();
+       this.#ishighFrequencyMessage = false;
+     });
+@@ -297,6 +304,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
+       this.#serverPublishesTime = this.#serverCapabilities.includes(ServerCapability.time);
+       this.#supportedEncodings = event.supportedEncodings;
+       this.#datatypes = new Map();
++      this.#fallbackDatatypeNames.clear();
++      this.#authoritativeDatatypeNames.clear();
+ 
+       // If the server publishes the time we clear any existing clockTime we might have and let the
+       // server override
+@@ -322,6 +331,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
+           const msgDef = (rosDataTypes as Record<string, MessageDefinition>)[dataType]!;
+           dataTypes.set(dataType, msgDef);
+         }
++        this.#fallbackDatatypeNames = new Set(dataTypes.keys());
+         this.#updateDataTypes(dataTypes);
+       }
+ 
+@@ -754,8 +764,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
+           }
+ 
+           // Add type definitions for service response and request
+-          this.#updateDataTypes(parsedRequest.datatypes);
+-          this.#updateDataTypes(parsedResponse.datatypes);
++          this.#updateDataTypes(parsedRequest.datatypes, true);
++          this.#updateDataTypes(parsedResponse.datatypes, true);
+ 
+           const resolvedService: ResolvedService = {
+             service,
+@@ -881,7 +891,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
+ 
+     // Update the _datatypes map;
+     for (const { parsedChannel } of this.#channelsById.values()) {
+-      this.#updateDataTypes(parsedChannel.datatypes);
++      this.#updateDataTypes(parsedChannel.datatypes, true);
+     }
+ 
+     this.#emitState();
+@@ -1342,6 +1352,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
+     this.#receivedBytes = 0;
+     this.#alerts.clear();
+     this.#parameters = new Map();
++    this.#fallbackDatatypeNames.clear();
++    this.#authoritativeDatatypeNames.clear();
+     this.#fetchedAssets.clear();
+     for (const [requestId, callback] of this.#fetchAssetRequests) {
+       callback({
+@@ -1356,16 +1368,32 @@ export default class FoxgloveWebSocketPlayer implements Player {
+     this.#messageSizeEstimateByTopic = {};
+   }
+ 
+-  #updateDataTypes(datatypes: MessageDefinitionMap): void {
++  #updateDataTypes(datatypes: MessageDefinitionMap, authoritative = false): void {
+     let updatedDatatypes: MessageDefinitionMap | undefined = undefined;
+     const maybeRos = ["ros1", "ros2"].includes(this.#profile ?? "");
+     for (const [name, types] of datatypes) {
+       const knownTypes = this.#datatypes.get(name);
+       if (knownTypes && !isMsgDefEqual(types, knownTypes)) {
+-        this.#alerts.addAlert(`schema-changed-${name}`, {
+-          message: `Definition of schema '${name}' has changed during the server's runtime`,
+-          severity: "error",
+-        });
++        const replacingFallback =
++          authoritative &&
++          !this.#authoritativeDatatypeNames.has(name) &&
++          this.#fallbackDatatypeNames.has(name);
++        if (replacingFallback) {
++          updatedDatatypes ??= new Map(this.#datatypes);
++          updatedDatatypes.set(name, types);
++          const fullTypeName = dataTypeToFullName(name);
++          if (maybeRos && fullTypeName !== name) {
++            updatedDatatypes.set(fullTypeName, {
++              ...types,
++              name: types.name ? dataTypeToFullName(types.name) : undefined,
++            });
++          }
++        } else if (authoritative) {
++          this.#alerts.addAlert(`schema-changed-${name}`, {
++            message: `Definition of schema '${name}' has changed during the server's runtime`,
++            severity: "error",
++          });
++        }
+       } else {
+         updatedDatatypes ??= new Map(this.#datatypes);
+         updatedDatatypes.set(name, types);
+@@ -1378,6 +1406,9 @@ export default class FoxgloveWebSocketPlayer implements Player {
+           });
+         }
+       }
++      if (authoritative) {
++        this.#authoritativeDatatypeNames.add(name);
++      }
+     }
+     if (updatedDatatypes != undefined) {
+       this.#datatypes = updatedDatatypes; // Signal that datatypes changed.
