@@ -9,7 +9,7 @@
 | `nav-ws/` | 机器人端 ROS 2 导航内核，submodule（仓库 `nav-ws`） |
 | `web/` | Web 控制台（导航 + 云台，单一 Nuxt 应用），submodule（仓库 `web-console`） |
 | `deploy/` | 部署层：systemd 单元、独立 Lichtblick 自托管容器及其布局、运行包装脚本、装机文档 |
-| `docs/` | 主仓库文档 |
+| `docs/` | 主仓库文档；导航 Web API 见 [web-api.md](docs/web-api.md)，REST 契约见 [openapi.yaml](docs/openapi.yaml) |
 | `CONTRIBUTING.md` | 开发与贡献规范（工程边界、检查项、部署口径） |
 
 克隆时拉取子仓库：

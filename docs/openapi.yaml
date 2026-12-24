@@ -1,0 +1,1738 @@
+openapi: 3.1.0
+info:
+  title: ORION 璇玑导航 Web API
+  version: "1.0.0"
+  description: |
+    适用分支为 Astrall（璇玑真机）。覆盖导航后端 nav_web 与控制台 Nitro 反代层对外提供的 REST 接口。
+    经控制台访问时 server 为 http://<robotHost>:18090/nav-api；直连 nav_web（仅 native）时为 http://127.0.0.1:18091/api。
+    接口没有内置鉴权，只应部署在可信局域网，详见仓库 docs/web-api.md。
+    WebSocket 状态流不在 OpenAPI 覆盖范围内，见 docs/web-api.md 第 12 节。
+    x-orion-backends 扩展标记实现来源：native、astrall_ros2 或 console（控制台 Nitro 扩展）。
+servers:
+  - url: "http://{robotHost}:18090/nav-api"
+    description: "经 Web 控制台 Nitro 同源反代（推荐，适用 native 与 astrall_ros2 后端）"
+    variables:
+      robotHost:
+        default: "192.168.1.100"
+        description: "机器人主机名或 IP"
+  - url: "http://127.0.0.1:18091/api"
+    description: "仅 native 后端，本机回环直连；astrall_ros2 只监听 Unix 域套接字"
+tags:
+  - name: 状态
+  - name: 地图
+  - name: 导航
+  - name: 任务
+  - name: 重定位
+  - name: 录包
+  - name: 回充
+  - name: 控制台扩展
+security: []
+paths:
+  /config:
+    get:
+      tags: [状态]
+      summary: 获取状态推送配置
+      operationId: getConfig
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 状态推送配置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigResponse'
+  /state:
+    get:
+      tags: [状态]
+      summary: 获取完整状态快照
+      description: 返回 Snapshot，与 WebSocket 首帧结构一致。
+      operationId: getState
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 完整状态快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+  /bt/tree:
+    get:
+      tags: [状态]
+      summary: 获取行为树结构
+      operationId: getBtTree
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 当前行为树结构
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BtTree'
+  /bt/status:
+    get:
+      tags: [状态]
+      summary: 获取行为树运行状态和转换日志
+      operationId: getBtStatus
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 行为树状态，含最近 200 条转换日志
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BtStatus'
+  /local_costmap:
+    get:
+      tags: [状态]
+      summary: 获取局部代价图快照
+      description: ready=false 表示尚不可用；ready=true 时 data 为行主序 int8 栅格数组。
+      operationId: getLocalCostmap
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 局部代价图元数据与数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalCostmapGrid'
+  /map/manifest:
+    get:
+      tags: [地图]
+      summary: 获取实时地图分块清单
+      operationId: getMapManifest
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 地图元数据与多分辨率分块清单
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapManifest'
+  /map.png:
+    get:
+      tags: [地图]
+      summary: 获取完整实时地图 PNG
+      operationId: getMapPng
+      x-orion-backends: [native, astrall_ros2]
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+          description: 上次响应的 ETag
+      responses:
+        '200':
+          description: 完整地图 PNG
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: If-None-Match 命中，无响应体
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /map/tiles/{level}/{x}/{y}/{digest}.png:
+    get:
+      tags: [地图]
+      summary: 获取单个地图分块 PNG
+      description: 路径由清单 tile.key 加 .png 得到；x/y 为分块索引而不是清单中的像素偏移。
+      operationId: getMapTile
+      x-orion-backends: [native, astrall_ros2]
+      parameters:
+        - name: level
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+        - name: x
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+        - name: y
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+        - name: digest
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{24}$'
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 分块 PNG
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: If-None-Match 命中，无响应体
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /maps:
+    get:
+      tags: [地图]
+      summary: 列出已保存地图
+      operationId: listMaps
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 已保存地图列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapsResponse'
+  /maps/preview:
+    get:
+      tags: [地图]
+      summary: 获取已保存地图预览 PNG
+      operationId: previewMap
+      x-orion-backends: [native, astrall_ros2]
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 已保存地图名
+        - name: crop
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: 参数存在即裁剪到非未知区域
+      responses:
+        '200':
+          description: 预览 PNG
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /maps/download:
+    get:
+      tags: [地图]
+      summary: 下载已保存地图 ZIP
+      operationId: downloadMap
+      x-orion-backends: [native, astrall_ros2]
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 包含 yaml、pgm 以及可选 pcd 的 ZIP
+          headers:
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /maps/rename:
+    post:
+      tags: [地图]
+      summary: 重命名已保存地图
+      operationId: renameMap
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameMapRequest'
+      responses:
+        '200':
+          description: 重命名成功或同名直接返回
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapMutationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /maps/delete:
+    post:
+      tags: [地图]
+      summary: 删除已保存地图
+      operationId: deleteMap
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapNameRequest'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapMutationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /map/save:
+    post:
+      tags: [地图]
+      summary: 保存当前在线地图
+      operationId: saveMap
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapSaveRequest'
+      responses:
+        '200':
+          description: 保存成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapSaveResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /map/clear:
+    post:
+      tags: [地图]
+      summary: 清空在线地图
+      description: 仅建图模式可用；失败时 HTTP 503 且 body 为 ok=false 与 message。
+      operationId: clearMap
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 清空成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /map/activate:
+    post:
+      tags: [地图]
+      summary: 加载已保存地图并触发重定位
+      description: 仅 native 后端。要求无活动任务，且存在同名 yaml 与 pcd。
+      operationId: activateMap
+      x-orion-backends: [native]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapNameRequest'
+      responses:
+        '200':
+          description: 加载并触发重定位的结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /goal:
+    post:
+      tags: [导航]
+      summary: 下发单点导航目标
+      description: 需要导航模式且导航就绪、无急停；目标会替换现有任务。native 额外检查目标在地图范围内。
+      operationId: setGoal
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalRequest'
+      responses:
+        '200':
+          description: 目标已下发
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /cancel:
+    post:
+      tags: [导航]
+      summary: 取消当前任务和导航目标
+      operationId: cancelGoal
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 已取消
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /estop:
+    post:
+      tags: [导航]
+      summary: 设置软件急停
+      description: on=true 暂停任务并关闭遥控；省略 body 按 on=true。
+      operationId: setEstop
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstopRequest'
+      responses:
+        '200':
+          description: 急停状态已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstopResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /chassis:
+    post:
+      tags: [导航]
+      summary: 打开或关闭底盘速度输出
+      description: on=true 为使能，省略 body 按 on=true；服务不可用时返回 409 与 message。
+      operationId: setChassis
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChassisRequest'
+      responses:
+        '200':
+          description: 底盘使能结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /teleop:
+    post:
+      tags: [导航]
+      summary: 遥控速度心跳
+      description: 使能会暂停任务并取消目标；需至少每 0.6 秒重复发送。值会按启动参数限幅。
+      operationId: setTeleop
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeleopRequest'
+      responses:
+        '200':
+          description: 遥控状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeleopResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /mode:
+    post:
+      tags: [导航]
+      summary: 切换建图/导航模式
+      operationId: setMode
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModeRequest'
+      responses:
+        '200':
+          description: 模式切换结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /mission:
+    get:
+      tags: [任务]
+      summary: 获取当前任务状态
+      operationId: getMission
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 当前任务快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSnapshot'
+  /mission/load:
+    post:
+      tags: [任务]
+      summary: 加载航点任务
+      description: 最多 1000 个航点；加载会取消当前任务。空列表得到 IDLE。
+      operationId: loadMission
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MissionLoadRequest'
+      responses:
+        '200':
+          description: 加载后的任务快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /mission/{action}:
+    post:
+      tags: [任务]
+      summary: 启动、暂停、恢复、跳过或取消任务
+      description: start/resume/skip 需要导航模式就绪且无急停；pause/cancel 无此限制。
+      operationId: controlMission
+      x-orion-backends: [native, astrall_ros2]
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [start, pause, resume, skip, cancel]
+      responses:
+        '200':
+          description: 操作后的任务快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /mission/ptu:
+    post:
+      tags: [任务]
+      summary: 领取、保活或确认航点云台动作
+      description: 返回 action 为对象、true 或 null；详见 docs/web-api.md 的云台协同协议。
+      operationId: ptuMissionAction
+      x-orion-backends: [native, astrall_ros2]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MissionPtuRequest'
+      responses:
+        '200':
+          description: 当前云台动作或确认结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionPtuResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /relocalization/trigger:
+    post:
+      tags: [重定位]
+      summary: 触发一次重定位
+      operationId: triggerRelocalization
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 触发结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /relocalization/maps:
+    get:
+      tags: [重定位]
+      summary: 列出可用于重定位的点云
+      description: 控制台路由返回 dir + ISO 时间；直连 native 时无 dir 且时间为本地格式。
+      operationId: listRelocalizationMaps
+      x-orion-backends: [native, console]
+      responses:
+        '200':
+          description: 可切换的 PCD 先验地图
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelocalizationMapsResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /relocalization/select:
+    post:
+      tags: [重定位]
+      summary: 选择先验地图
+      description: 控制台路由要求 Origin 与站点一致，写入配置并重启导航栈与 nav-web；直连 native 只加载点云。
+      operationId: selectRelocalizationMap
+      x-orion-backends: [native, console]
+      parameters:
+        - name: Origin
+          in: header
+          required: false
+          schema:
+            type: string
+          description: 控制台路由要求与站点 origin 完全一致，否则 403
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelocalizationSelectRequest'
+      responses:
+        '200':
+          description: 选择结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelocalizationSelectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /stack/restart:
+    post:
+      tags: [控制台扩展]
+      summary: 重启导航栈服务
+      description: 控制台专属。先确认导航切换为 mapping 且遥控关闭，再重启 nav-stack@<user>。
+      operationId: restartStack
+      x-orion-backends: [console]
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+          description: 必须与站点 origin 完全一致，否则 403
+      responses:
+        '200':
+          description: 已提交重启
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StackRestartResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /record/start:
+    post:
+      tags: [录包]
+      summary: 开始录包
+      operationId: startRecording
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 录制已开始
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /record/stop:
+    post:
+      tags: [录包]
+      summary: 停止录包
+      description: 可能需要等待数十秒让 ros2 bag 收尾，超时后强制结束。
+      operationId: stopRecording
+      x-orion-backends: [native, astrall_ros2]
+      responses:
+        '200':
+          description: 录制已停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /charging/record:
+    post:
+      tags: [回充]
+      summary: 标定当前位姿为充电点
+      description: 仅 astrall_ros2。map 必须取 state.charging.map；已有充电点时需 overwrite=true。
+      operationId: chargingRecord
+      x-orion-backends: [astrall_ros2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargingRecordRequest'
+      responses:
+        '200':
+          description: 已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /charging/return:
+    post:
+      tags: [回充]
+      summary: 一键回充
+      description: 仅 astrall_ros2。暂停原任务并前往充电点，期间进入 charging.locked 状态。
+      operationId: chargingReturn
+      x-orion-backends: [astrall_ros2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargingMapRequest'
+      responses:
+        '200':
+          description: 已开始回充流程
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /charging/cancel:
+    post:
+      tags: [回充]
+      summary: 取消前往充电点的流程
+      description: 仅 astrall_ros2，且 state.charging.cancel 为 true 时可用。
+      operationId: chargingCancel
+      x-orion-backends: [astrall_ros2]
+      responses:
+        '200':
+          description: 已取消
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /charging/undock:
+    post:
+      tags: [回充]
+      summary: 下桩
+      description: 仅 astrall_ros2，且 state.charging.undock 为 true 时可用。
+      operationId: chargingUndock
+      x-orion-backends: [astrall_ros2]
+      responses:
+        '200':
+          description: 已开始下桩
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /charging/confirm:
+    post:
+      tags: [回充]
+      summary: 现场确认待核实状态
+      description: 仅 astrall_ros2，且 state.charging.confirm 为 true 时可用。
+      operationId: chargingConfirm
+      x-orion-backends: [astrall_ros2]
+      responses:
+        '200':
+          description: 已确认
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  headers:
+    ETag:
+      description: 带双引号的缓存校验值
+      schema:
+        type: string
+    CacheControl:
+      description: Cache-Control 响应头值
+      schema:
+        type: string
+    ContentDisposition:
+      description: 带 UTF-8 文件名的 attachment 头
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: 参数、查询串或 JSON 无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Origin 校验失败或不允许操作
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 路径、地图、分块或服务不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowed:
+      description: 方法不允许
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 状态冲突或业务失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnprocessableEntity:
+      description: 字段类型或取值无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: 内部错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadGateway:
+      description: 导航后端未确认停止等网关错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: 服务不可用或操作失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+          const: false
+        error:
+          type: string
+        message:
+          type: string
+      additionalProperties: true
+    SimpleOk:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+          const: true
+      additionalProperties: true
+    OperationResult:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        error:
+          type: string
+      additionalProperties: true
+    ConfigResponse:
+      type: object
+      required: [state_hz, map_transport]
+      properties:
+        state_hz:
+          type: integer
+          example: 5
+        map_transport:
+          type: string
+          example: tiles
+    Pose:
+      type: object
+      required: [x, y, yaw]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        yaw:
+          type: number
+    Point2D:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items:
+        type: number
+    Point3:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items:
+        type: number
+    MapMeta:
+      type: object
+      required: [version, width, height, resolution, origin_x, origin_y, frame_id, ready]
+      properties:
+        version:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        resolution:
+          type: number
+        origin_x:
+          type: number
+        origin_y:
+          type: number
+        frame_id:
+          type: string
+        ready:
+          type: boolean
+    LocalCostmapNotReady:
+      type: object
+      required: [ready]
+      properties:
+        ready:
+          type: boolean
+          const: false
+    LocalCostmapReadyMeta:
+      type: object
+      required: [ready, version, width, height, resolution, origin_x, origin_y, frame_id, stamp_sec, stamp_nanosec]
+      properties:
+        ready:
+          type: boolean
+          const: true
+        version:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        resolution:
+          type: number
+        origin_x:
+          type: number
+        origin_y:
+          type: number
+        frame_id:
+          type: string
+        stamp_sec:
+          type: integer
+        stamp_nanosec:
+          type: integer
+    LocalCostmapMeta:
+      oneOf:
+        - $ref: '#/components/schemas/LocalCostmapNotReady'
+        - $ref: '#/components/schemas/LocalCostmapReadyMeta'
+    LocalCostmapGrid:
+      oneOf:
+        - $ref: '#/components/schemas/LocalCostmapNotReady'
+        - allOf:
+            - $ref: '#/components/schemas/LocalCostmapReadyMeta'
+            - type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  items:
+                    type: integer
+    RobotFootprint:
+      type: object
+      required: [frame_id, points]
+      properties:
+        frame_id:
+          type: string
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/Point2D'
+    PlanningState:
+      type: object
+      required: [goal_active, global, local, global_path_points, local_path_points]
+      properties:
+        goal_active:
+          type: boolean
+        global:
+          type: string
+        local:
+          type: string
+        global_path_points:
+          type: integer
+        local_path_points:
+          type: integer
+        execution:
+          type: string
+          description: 仅 native 后端
+        recovering:
+          type: boolean
+          description: 仅 native 后端
+    ModeState:
+      type: object
+      required: [current, navigation_available, missing, reason]
+      properties:
+        current:
+          type: string
+          enum: [mapping, navigation]
+        navigation_available:
+          type: boolean
+        missing:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+    RelocalizationState:
+      type: object
+      required: [available, attempted, last_ok, message, last_ts]
+      properties:
+        available:
+          type: boolean
+        attempted:
+          type: boolean
+        last_ok:
+          type: boolean
+        message:
+          type: string
+        last_ts:
+          type: number
+        native:
+          type: boolean
+          description: 仅 native 后端
+        map_path:
+          type: string
+          description: 仅 native 后端
+        can_save_pcd:
+          type: boolean
+          description: 仅 native 后端
+    TeleopState:
+      type: object
+      required: [enabled, linear, angular, published, last]
+      properties:
+        enabled:
+          type: boolean
+        linear:
+          type: number
+        angular:
+          type: number
+        published:
+          type: integer
+        last:
+          $ref: '#/components/schemas/Point2D'
+    RecordState:
+      type: object
+      required: [recording, bag, disk_free_gb]
+      properties:
+        recording:
+          type: boolean
+        bag:
+          type: string
+        disk_free_gb:
+          type: number
+    Warning:
+      type: object
+      required: [index, error, id]
+      properties:
+        index:
+          type: integer
+        error:
+          type: string
+        id:
+          type: string
+    PtuBinding:
+      type: object
+      required: [driver, presetId]
+      properties:
+        driver:
+          type: string
+          enum: [hikvision, gimbal]
+        presetId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        presetName:
+          type: string
+          default: ""
+        timeout:
+          type: number
+          minimum: 1
+          maximum: 300
+          default: 15
+        pan:
+          type: number
+          minimum: -360
+          maximum: 360
+        tilt:
+          type: number
+          minimum: -90
+          maximum: 90
+    WaypointInput:
+      type: object
+      required: [x, y]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        yaw:
+          type: number
+          default: 0
+        dwell:
+          type: number
+          minimum: 0
+          maximum: 86400
+          default: 0
+        name:
+          type: string
+          default: ""
+        ptu:
+          $ref: '#/components/schemas/PtuBinding'
+    Waypoint:
+      type: object
+      required: [x, y, yaw, dwell, name]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        yaw:
+          type: number
+        dwell:
+          type: number
+        name:
+          type: string
+        ptu:
+          $ref: '#/components/schemas/PtuBinding'
+    MissionState:
+      type: string
+      enum: [IDLE, READY, NAVIGATING, RECOVERING, PTU_MOVING, DWELLING, PAUSED, FAILED_PAUSED, DONE]
+    MissionSnapshot:
+      type: object
+      required: [state, single, failure, index, loop, dwell_remaining, remaining, warnings, waypoints]
+      properties:
+        state:
+          $ref: '#/components/schemas/MissionState'
+        single:
+          type: boolean
+        failure:
+          type: string
+        index:
+          type: integer
+        loop:
+          type: boolean
+        dwell_remaining:
+          type: number
+        remaining:
+          oneOf:
+            - type: number
+            - type: "null"
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+        waypoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/Waypoint'
+    ChargingPoint:
+      type: object
+      required: [id, x, y, yaw]
+      properties:
+        id:
+          type: string
+        x:
+          type: number
+        y:
+          type: number
+        yaw:
+          type: number
+    ChargingSnapshot:
+      type: object
+      required: [available, locked, label, map, name, point, attempt, error, sport, fresh, record, return, cancel, undock, confirm]
+      properties:
+        available:
+          type: boolean
+        locked:
+          type: boolean
+        label:
+          type: string
+        map:
+          type: string
+        name:
+          type: string
+        point:
+          oneOf:
+            - $ref: '#/components/schemas/ChargingPoint'
+            - type: "null"
+        attempt:
+          type: integer
+        error:
+          type: string
+        sport:
+          type: integer
+        fresh:
+          type: boolean
+        record:
+          type: boolean
+        return:
+          type: boolean
+        cancel:
+          type: boolean
+        undock:
+          type: boolean
+        confirm:
+          type: boolean
+    BtNodeStatus:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+        elapsed:
+          type: number
+      additionalProperties: true
+    BtSnapshot:
+      type: object
+      required: [tree, nodes, state, index, retries, reason, revision]
+      properties:
+        tree:
+          type: string
+        nodes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/BtNodeStatus'
+        state:
+          $ref: '#/components/schemas/MissionState'
+        index:
+          type: integer
+        retries:
+          type: integer
+        reason:
+          type: string
+        revision:
+          type: integer
+    BtLogEntry:
+      type: object
+      required: [seq, time, text, index]
+      properties:
+        seq:
+          type: integer
+        time:
+          type: integer
+        text:
+          type: string
+        index:
+          type: integer
+    BtStatus:
+      allOf:
+        - $ref: '#/components/schemas/BtSnapshot'
+        - type: object
+          required: [log]
+          properties:
+            log:
+              type: array
+              items:
+                $ref: '#/components/schemas/BtLogEntry'
+    BtTreeNode:
+      type: object
+      required: [id, parent, name, kind]
+      properties:
+        id:
+          type: integer
+        parent:
+          type: integer
+        name:
+          type: string
+        kind:
+          type: string
+    BtTree:
+      type: object
+      required: [tree, nodes]
+      properties:
+        tree:
+          type: string
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BtTreeNode'
+    Snapshot:
+      type: object
+      required: [ts, map, robot, goal, path, local_path, local_costmap, robot_footprint, planning, estop, chassis, relocalization, teleop, mode, frames, mission, bt, record]
+      properties:
+        ts:
+          type: number
+        map:
+          $ref: '#/components/schemas/MapMeta'
+        robot:
+          oneOf:
+            - $ref: '#/components/schemas/Pose'
+            - type: "null"
+        goal:
+          oneOf:
+            - $ref: '#/components/schemas/Pose'
+            - type: "null"
+        path:
+          type: array
+          items:
+            $ref: '#/components/schemas/Point2D'
+        local_path:
+          type: array
+          items:
+            $ref: '#/components/schemas/Point2D'
+        local_costmap:
+          $ref: '#/components/schemas/LocalCostmapMeta'
+        robot_footprint:
+          $ref: '#/components/schemas/RobotFootprint'
+        planning:
+          $ref: '#/components/schemas/PlanningState'
+        estop:
+          type: boolean
+        chassis:
+          type: object
+          required: [enabled]
+          properties:
+            enabled:
+              type: boolean
+        relocalization:
+          $ref: '#/components/schemas/RelocalizationState'
+        teleop:
+          $ref: '#/components/schemas/TeleopState'
+        mode:
+          $ref: '#/components/schemas/ModeState'
+        frames:
+          type: object
+          required: [world, robot]
+          properties:
+            world:
+              type: string
+            robot:
+              type: string
+        mission:
+          $ref: '#/components/schemas/MissionSnapshot'
+        bt:
+          $ref: '#/components/schemas/BtSnapshot'
+        record:
+          $ref: '#/components/schemas/RecordState'
+        charging:
+          $ref: '#/components/schemas/ChargingSnapshot'
+    Tile:
+      type: object
+      required: [x, y, width, height, key, empty]
+      properties:
+        x:
+          type: integer
+        y:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        key:
+          type: string
+        empty:
+          type: boolean
+    MapLevel:
+      type: object
+      required: [level, scale, tiles]
+      properties:
+        level:
+          type: integer
+        scale:
+          type: integer
+        tiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tile'
+    MapManifest:
+      allOf:
+        - $ref: '#/components/schemas/MapMeta'
+        - type: object
+          required: [tile_size, levels]
+          properties:
+            tile_size:
+              type: integer
+              const: 512
+            levels:
+              type: array
+              items:
+                $ref: '#/components/schemas/MapLevel'
+    SavedMap:
+      type: object
+      required: [name, image, width, height, resolution, origin, bytes, modified]
+      properties:
+        name:
+          type: string
+        id:
+          type: string
+        image:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+        resolution:
+          type: number
+        origin:
+          $ref: '#/components/schemas/Point3'
+        bytes:
+          type: integer
+        modified:
+          type: string
+        paired:
+          type: boolean
+    MapsResponse:
+      type: object
+      required: [ok, maps]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        maps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedMap'
+    PcdMap:
+      type: object
+      required: [name, bytes, modified]
+      properties:
+        name:
+          type: string
+        bytes:
+          type: integer
+        modified:
+          type: string
+    RelocalizationMapsResponse:
+      type: object
+      required: [ok, maps]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        dir:
+          type: string
+        maps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PcdMap'
+    GoalRequest:
+      type: object
+      required: [x, y]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        yaw:
+          type: number
+          default: 0
+    ModeRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [mapping, navigation]
+    EstopRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+          default: true
+    ChassisRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+          default: true
+    TeleopRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          default: true
+        linear:
+          type: number
+          default: 0
+        angular:
+          type: number
+          default: 0
+    MissionLoadRequest:
+      type: object
+      properties:
+        waypoints:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/WaypointInput'
+        loop:
+          type: boolean
+          default: false
+    MissionPtuRequest:
+      type: object
+      required: [owner]
+      properties:
+        owner:
+          type: string
+        id:
+          type: string
+          default: ""
+        finished:
+          type: boolean
+          default: false
+        error:
+          type: string
+          default: ""
+    RenameMapRequest:
+      type: object
+      required: [name, new_name]
+      properties:
+        name:
+          type: string
+        new_name:
+          type: string
+    MapNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    MapSaveRequest:
+      type: object
+      properties:
+        name:
+          type: string
+    RelocalizationSelectRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    ChargingRecordRequest:
+      type: object
+      required: [map]
+      properties:
+        map:
+          type: string
+        overwrite:
+          type: boolean
+          default: false
+    ChargingMapRequest:
+      type: object
+      required: [map]
+      properties:
+        map:
+          type: string
+    EstopResponse:
+      type: object
+      required: [ok, estop]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        estop:
+          type: boolean
+    TeleopResponse:
+      type: object
+      required: [ok, teleop]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        teleop:
+          $ref: '#/components/schemas/TeleopState'
+    ModeResponse:
+      type: object
+      required: [ok, mode]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        mode:
+          $ref: '#/components/schemas/ModeState'
+    MissionResponse:
+      type: object
+      required: [ok, mission]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        mission:
+          $ref: '#/components/schemas/MissionSnapshot'
+    PtuAction:
+      type: object
+      required: [id, ptu, remaining]
+      properties:
+        id:
+          type: string
+        ptu:
+          $ref: '#/components/schemas/PtuBinding'
+        remaining:
+          type: number
+    MissionPtuResponse:
+      type: object
+      required: [action]
+      properties:
+        action:
+          oneOf:
+            - type: "null"
+            - type: boolean
+            - $ref: '#/components/schemas/PtuAction'
+    MapMutationResult:
+      type: object
+      required: [ok, name]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        name:
+          type: string
+    MapSaveResult:
+      type: object
+      required: [ok, name, message]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        name:
+          type: string
+        message:
+          type: string
+    RelocalizationSelectResponse:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        message:
+          type: string
+        name:
+          type: string
+        map_path:
+          type: string
+    StackRestartResponse:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        message:
+          type: string
+    RecordResponse:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        message:
+          type: string
